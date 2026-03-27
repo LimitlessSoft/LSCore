@@ -1,0 +1,25 @@
+# LSCore
+
+.NET 9.0 library collection for simplifying ASP.NET Core API development.
+
+## Documentation
+
+All project documentation lives in the GitHub wikis, not in the repo.
+
+- **Internal wiki** (architecture, internals, contributing): clone `git@github.com:LimitlessSoft/LSCore.wiki.git` or browse https://github.com/LimitlessSoft/LSCore/wiki
+- **Public wiki** (usage docs, API reference): https://github.com/LimitlessSoft/LSCore-docs/wiki
+
+When you need context about project architecture, module internals, coding conventions, build/release process, or how to add new features, clone and read the private wiki first.
+
+## Project Structure
+
+- `src/` -- all library source code, organized as `LSCore.{Module}/{Layer}` (Contracts/Domain/DependencyInjection)
+- `src/SampleApps/` -- working sample applications for each feature
+- `tools/` -- version upgrade tooling
+
+## Conventions
+
+- All projects share a synchronized version number
+- Layering: Contracts (interfaces) -> Domain (implementation) -> DependencyInjection (registration + middleware)
+- DI methods: `builder.Add{Feature}()` for registration, `app.Use{Feature}()` for middleware
+- Code style enforced by CSharpier
