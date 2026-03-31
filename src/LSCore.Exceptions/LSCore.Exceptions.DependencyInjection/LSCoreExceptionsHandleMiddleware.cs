@@ -27,10 +27,12 @@ public class LSCoreExceptionsHandleMiddleware(
 		{
 			case LSCoreForbiddenException:
 				context.Response.StatusCode = (int)HttpStatusCode.Forbidden;
+				await context.Response.WriteAsync(exception.Message);
 				break;
 
 			case LSCoreUnauthenticatedException:
 				context.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
+				await context.Response.WriteAsync(exception.Message);
 				break;
 
 			case LSCoreBadRequestException:
@@ -40,6 +42,7 @@ public class LSCoreExceptionsHandleMiddleware(
 
 			case LSCoreNotFoundException:
 				context.Response.StatusCode = (int)HttpStatusCode.NotFound;
+				await context.Response.WriteAsync(exception.Message);
 				break;
 
 			default:
