@@ -16,7 +16,6 @@ public class LSCoreAuthKeyMiddleware(
 {
 	public async Task Invoke(HttpContext context)
 	{
-		var authKeyProvider = context.RequestServices.GetService<ILSCoreAuthKeyProvider>();
 		// If the request is already authenticated, then we can skip the rest of the middleware
 		if (context.User.Identity?.IsAuthenticated == true)
 		{
@@ -35,14 +34,20 @@ public class LSCoreAuthKeyMiddleware(
 		}
 
 		var apiKey = context.Request.Headers[LSCoreAuthKeyHeaders.KeyCustomHeader].FirstOrDefault();
-		// If no API key is provided, then the request is unauthenticated
-		if (configuration.BreakOnFailedAuth && string.IsNullOrWhiteSpace(apiKey))
-			throw new LSCoreUnauthenticatedException();
+		// If no API key is provided, then the request is unauthenticated and there is nothing to validate
+		if (string.IsNullOrWhiteSpace(apiKey))
+		{
+			if (configuration.BreakOnFailedAuth)
+				throw new LSCoreUnauthenticatedException();
+
+			await next(context);
+			return;
+		}
 
 		// Left for backward compatibility
 		if (configuration.ValidKeys != null)
 		{
-			if (!configuration.ValidKeys.Contains(apiKey!))
+			if (!configuration.ValidKeys.Contains(apiKey))
 			{
 				if (configuration.BreakOnFailedAuth)
 					throw new LSCoreUnauthenticatedException();
@@ -52,7 +57,7 @@ public class LSCoreAuthKeyMiddleware(
 				context.User = new ClaimsPrincipal(new ClaimsIdentity("ApiKey"));
 			}
 		}
-		else if (!authKeyProvider.IsValidKey(apiKey!))
+		else if (!GetAuthKeyProvider(context).IsValidKey(apiKey))
 		{
 			if (configuration.BreakOnFailedAuth)
 				throw new LSCoreUnauthenticatedException();
@@ -63,4 +68,11 @@ public class LSCoreAuthKeyMiddleware(
 		}
 		await next(context);
 	}
+
+	private static ILSCoreAuthKeyProvider GetAuthKeyProvider(HttpContext context) =>
+		context.RequestServices.GetService<ILSCoreAuthKeyProvider>()
+		?? throw new InvalidOperationException(
+			$"No {nameof(ILSCoreAuthKeyProvider)} is registered. "
+				+ "Call builder.AddLSCoreAuthKey<T>() before app.UseLSCoreAuthKey()."
+		);
 }
