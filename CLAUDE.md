@@ -11,6 +11,21 @@ All project documentation lives in the GitHub wikis, not in the repo.
 
 When you need context about project architecture, module internals, coding conventions, build/release process, or how to add new features, clone and read the private wiki first.
 
+## ⚠️ Always work in a worktree
+
+**Never edit, build or test in the main checkout. Every task starts by creating a worktree.**
+
+```sh
+sh .claude/skills/worktree/scripts/new-worktree.sh feature/<topic>
+cd ../lscore-<topic>
+```
+
+New branches are cut from the current `advance/*` branch, never from `main` — `main` only
+receives release merges, and any push to it publishes all 28 NuGet packages. PR back into the
+advance branch you started from. Use the `worktree` skill (`.claude/skills/worktree/`) for the
+full procedure, the cleanup steps, and the few things that stay shared across worktrees
+(the NuGet global cache, the global `csharpier` tool, sample-app ports).
+
 ## Project Structure
 
 - `src/` -- all library source code, organized as `LSCore.{Module}/{Layer}` (Contracts/Domain/DependencyInjection)
