@@ -54,6 +54,12 @@ internal static class RepoLayout
 	internal static string PackWorkflowPath { get; } =
 		Path.Combine(Root, ".github", "workflows", "pack-and-publish-nuget.yml");
 
+	/// <summary>Every GitHub Actions workflow, by file name.</summary>
+	internal static IReadOnlyDictionary<string, string> Workflows { get; } =
+		Directory
+			.EnumerateFiles(Path.Combine(Root, ".github", "workflows"), "*.yml")
+			.ToDictionary(Path.GetFileName, File.ReadAllText, StringComparer.Ordinal);
+
 	/// <summary>Repo-relative project paths named by a <c>dotnet pack</c> step in the publish workflow.</summary>
 	internal static IReadOnlyList<string> PackedProjectPaths { get; } =
 		Regex

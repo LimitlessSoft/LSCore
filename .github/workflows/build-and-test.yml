@@ -36,14 +36,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # 9.0.x builds and runs the projects, which target net9.0. 10.0.x is what `dotnet test`
-      # needs for the Microsoft.Testing.Platform runner the suite opts into in global.json.
+      # The projects target net10.0, and 10.0.x is also what `dotnet test` needs for the
+      # Microsoft.Testing.Platform runner the suite opts into in global.json.
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: |
-            9.0.x
-            10.0.x
+          dotnet-version: '10.0.x'
 
       - name: Restore
         run: dotnet restore LSCore.sln
@@ -117,7 +115,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '10.0.x'
 
       # Pinned: CSharpier's formatting changes between versions, so an unpinned tool would
       # start failing this job on a release that has nothing to do with the pull request.
@@ -133,8 +131,9 @@ jobs:
     name: Vulnerable packages
     runs-on: ubuntu-latest
     # Advisory only: a new advisory against a transitive dependency should be visible without
-    # blocking an unrelated pull request. This is the check that would have surfaced the eight
-    # high-severity advisories the legacy Microsoft.AspNetCore.Authentication 2.3.0 dragged in.
+    # blocking an unrelated pull request. This is the check that surfaced the eight high-severity
+    # advisories the legacy Microsoft.AspNetCore.Authentication 2.3.0 dragged in; that pin is gone
+    # as of 10.0.0 and the scan is clean, so anything it reports now is genuinely new.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -142,7 +141,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '10.0.x'
 
       - name: Restore
         run: dotnet restore LSCore.sln
