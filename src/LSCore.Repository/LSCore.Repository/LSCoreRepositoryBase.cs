@@ -104,26 +104,29 @@ public class LSCoreRepositoryBase<TEntity>(
 			Update(entity);
 	}
 
-	public virtual void SoftDelete(long id) => SoftDelete(Get(id));
+	public virtual void SoftDelete(long id) => SoftDelete([id]);
 
-	public virtual void HardDelete(long id) => HardDelete(Get(id));
+	public virtual void HardDelete(long id) => HardDelete([id]);
 
 	public virtual void SoftDelete(TEntity entity) => SoftDelete([entity]);
 
 	public virtual void HardDelete(TEntity entity) => HardDelete([entity]);
 
-	public virtual void SoftDelete(IEnumerable<long> ids) =>
-		SoftDelete(dbContext.Set<TEntity>().Where(x => ids.Contains(x.Id)));
+	public virtual void SoftDelete(IEnumerable<long> ids) => SoftDelete(GetForDelete(ids));
 
-	public virtual void HardDelete(IEnumerable<long> ids) =>
-		HardDelete(dbContext.Set<TEntity>().Where(x => ids.Contains(x.Id)));
+	public virtual void HardDelete(IEnumerable<long> ids) => HardDelete(GetForDelete(ids));
 
 	public virtual void SoftDelete(IEnumerable<TEntity> entities)
 	{
+		var lsCoreEntities = entities.Where(x => x.IsActive).ToList();
+
+		if (lsCoreEntities.Count == 0)
+			return;
+
 		var now = UtcNow;
 		var currentUserId = CurrentUserId;
 
-		foreach (var entity in entities)
+		foreach (var entity in lsCoreEntities)
 		{
 			entity.UpdatedAt = now;
 			entity.IsActive = false;
@@ -139,5 +142,25 @@ public class LSCoreRepositoryBase<TEntity>(
 	{
 		dbContext.Set<TEntity>().RemoveRange(entities);
 		dbContext.SaveChanges();
+	}
+
+	/// <summary>
+	/// Loads the entities to delete, ignoring <see cref="LSCoreEntity.IsActive" /> so that an
+	/// already soft-deleted row can still be purged or re-deleted. Every requested id must
+	/// exist, otherwise <see cref="LSCoreNotFoundException" /> is thrown.
+	/// </summary>
+	private List<TEntity> GetForDelete(IEnumerable<long> ids)
+	{
+		var requestedIds = ids.Distinct().ToList();
+
+		if (requestedIds.Count == 0)
+			return [];
+
+		var entities = dbContext.Set<TEntity>().Where(x => requestedIds.Contains(x.Id)).ToList();
+
+		if (entities.Count != requestedIds.Count)
+			throw new LSCoreNotFoundException();
+
+		return entities;
 	}
 }
