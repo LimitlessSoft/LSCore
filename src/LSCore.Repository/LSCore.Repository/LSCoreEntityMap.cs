@@ -5,7 +5,7 @@ namespace LSCore.Repository;
 
 /// <summary>
 /// Used to map entity fields for the database.
-/// By default, Id, CreatedAt, IsActive, UpdatedAt and UpdatedBy are mapped.
+/// By default, Id, CreatedAt, CreatedBy, IsActive, UpdatedAt and UpdatedBy are mapped.
 /// To add custom mapping, override Map(EntityTypeBuilder&lt;<typeparamref name="TEntity"/>&gt; entityTypeBuilder)
 /// </summary>
 /// <typeparam name="TEntity"></typeparam>
@@ -37,6 +37,8 @@ public abstract class LSCoreEntityMap<TEntity> : ILSCoreEntityMap<TEntity>
 		entityTypeBuilder.HasKey(x => x.Id);
 
 		entityTypeBuilder.Property(x => x.CreatedAt).IsRequired();
+
+		entityTypeBuilder.Property(x => x.CreatedBy).IsRequired();
 
 		entityTypeBuilder.Property(x => x.IsActive).IsRequired();
 
