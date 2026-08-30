@@ -25,6 +25,7 @@
     </Content>
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\LSCore.Exceptions\LSCore.Exceptions\LSCore.Exceptions.csproj"/>
     <ProjectReference Include="..\LSCore.SortAndPage.Contracts\LSCore.SortAndPage.Contracts.csproj"/>
   </ItemGroup>
 </Project>
