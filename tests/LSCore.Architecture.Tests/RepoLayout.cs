@@ -54,6 +54,21 @@ internal static class RepoLayout
 	internal static string PackWorkflowPath { get; } =
 		Path.Combine(Root, ".github", "workflows", "pack-and-publish-nuget.yml");
 
+	/// <summary>Every sample app Dockerfile, by repo-relative path.</summary>
+	internal static IReadOnlyDictionary<string, string> SampleAppDockerfiles { get; } =
+		Directory
+			.EnumerateFiles(
+				Path.Combine(Root, "src", "SampleApps"),
+				"Dockerfile",
+				SearchOption.AllDirectories
+			)
+			.OrderBy(path => path, StringComparer.Ordinal)
+			.ToDictionary(
+				path => Path.GetRelativePath(Root, path).Replace('\\', '/'),
+				File.ReadAllText,
+				StringComparer.Ordinal
+			);
+
 	/// <summary>Every GitHub Actions workflow, by file name.</summary>
 	internal static IReadOnlyDictionary<string, string> Workflows { get; } =
 		Directory

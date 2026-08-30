@@ -260,6 +260,55 @@ public class PackagingMetadataTests
 	}
 
 	[Fact]
+	public void Every_sample_app_Dockerfile_uses_a_base_image_matching_the_target_framework()
+	{
+		// The samples are the documentation people copy from, and an image tag a major behind
+		// fails at `docker build` rather than at compile time, so nothing else in the repo
+		// catches it.
+		var expectedTag = $"{RepoLayout.TargetFrameworkMajor}.0";
+
+		var stale = RepoLayout
+			.SampleAppDockerfiles.SelectMany(f =>
+				Regex
+					.Matches(
+						f.Value,
+						@"FROM mcr\.microsoft\.com/dotnet/(?<image>[\w.-]+):(?<tag>[\w.-]+)"
+					)
+					.Select(m =>
+						(File: f.Key, Image: m.Groups["image"].Value, Tag: m.Groups["tag"].Value)
+					)
+			)
+			.Where(r => r.Tag != expectedTag)
+			.Select(r => $"{r.File} -> {r.Image}:{r.Tag}")
+			.Order(StringComparer.Ordinal)
+			.ToArray();
+
+		stale.ShouldBeEmpty(
+			$"The samples target {RepoLayout.TargetFramework}, so their base images must be "
+				+ $"tagged {expectedTag}."
+		);
+	}
+
+	[Fact]
+	public void Every_sample_app_has_a_Dockerfile()
+	{
+		var withoutDockerfile = RepoLayout
+			.SourceProjects.Where(p => p.IsSampleApp)
+			.Where(p =>
+				!RepoLayout.SampleAppDockerfiles.ContainsKey(
+					$"{Path.GetDirectoryName(p.RelativePath)!.Replace('\\', '/')}/Dockerfile"
+				)
+			)
+			.Select(p => p.RelativePath)
+			.ToArray();
+
+		withoutDockerfile.ShouldBeEmpty(
+			"Every sample app ships a Dockerfile; a new one added without it is the one that gets "
+				+ "left behind on the next framework bump."
+		);
+	}
+
+	[Fact]
 	public void Every_pack_job_installs_the_SDK()
 	{
 		// One job that forgot the setup step packs on whatever the runner image happens to ship,
