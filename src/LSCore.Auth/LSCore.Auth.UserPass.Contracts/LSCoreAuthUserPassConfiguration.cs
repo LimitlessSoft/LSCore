@@ -20,6 +20,16 @@ public class LSCoreAuthUserPassConfiguration : LSCoreAuthConfiguration
 	/// </summary>
 	public const int MaxPasswordHashWorkFactor = 31;
 
+	/// <summary>
+	/// Shortest <see cref="SecurityKey"/> HS256 accepts. Signing with a shorter key throws
+	/// <c>IDX10653</c>, so <c>AddLSCoreAuthUserPass</c> rejects one at startup instead.
+	/// </summary>
+	public const int MinSecurityKeyBytes = 16;
+
+	/// <summary>
+	/// Key the tokens are signed with. Must be at least <see cref="MinSecurityKeyBytes"/> bytes
+	/// long, which <c>AddLSCoreAuthUserPass</c> verifies at startup.
+	/// </summary>
 	public required string SecurityKey { get; set; }
 	public required string Issuer { get; set; }
 	public required string Audience { get; set; }

@@ -1,3 +1,4 @@
+using System.Text;
 using LSCore.Auth.Contracts;
 using LSCore.Auth.Contracts.Constants;
 using LSCore.Auth.UserPass.Contracts;
@@ -19,6 +20,8 @@ public static class Extensions
 		where TLSCoreIdentityRepository : class,
 			ILSCoreAuthUserPassIdentityEntityRepository<TEntityIdentifier>
 	{
+		ValidateConfiguration(configuration);
+
 		builder.Services.AddScoped<LSCoreAuthContextEntity<TEntityIdentifier>>();
 		builder.Services.AddSingleton(configuration);
 		builder
@@ -56,6 +59,46 @@ public static class Extensions
 			ILSCoreAuthUserPassIdentityEntityRepository<TEntityIdentifier>,
 			TLSCoreIdentityRepository
 		>();
+	}
+
+	/// <summary>
+	/// Rejects a configuration that would only fail on the first login, so the mistake surfaces
+	/// as a startup error naming the setting instead of as an opaque <c>IDX10653</c> (or a token
+	/// that fails its own validation) once the application is deployed.
+	/// </summary>
+	/// <exception cref="ArgumentException">
+	/// Thrown if the security key is too short for HS256, or the issuer or audience is empty.
+	/// </exception>
+	private static void ValidateConfiguration(LSCoreAuthUserPassConfiguration configuration)
+	{
+		ArgumentNullException.ThrowIfNull(configuration);
+
+		const int minKeyBytes = LSCoreAuthUserPassConfiguration.MinSecurityKeyBytes;
+		var keyBytes = string.IsNullOrWhiteSpace(configuration.SecurityKey)
+			? 0
+			: Encoding.UTF8.GetByteCount(configuration.SecurityKey);
+
+		if (keyBytes < minKeyBytes)
+			throw new ArgumentException(
+				$"{nameof(LSCoreAuthUserPassConfiguration)}.{nameof(LSCoreAuthUserPassConfiguration.SecurityKey)} "
+					+ $"is {keyBytes} bytes long; HS256 signing requires at least {minKeyBytes} bytes "
+					+ $"({minKeyBytes * 8} bits).",
+				nameof(configuration)
+			);
+
+		if (string.IsNullOrWhiteSpace(configuration.Issuer))
+			throw new ArgumentException(
+				$"{nameof(LSCoreAuthUserPassConfiguration)}.{nameof(LSCoreAuthUserPassConfiguration.Issuer)} "
+					+ "must not be empty; tokens are validated against it.",
+				nameof(configuration)
+			);
+
+		if (string.IsNullOrWhiteSpace(configuration.Audience))
+			throw new ArgumentException(
+				$"{nameof(LSCoreAuthUserPassConfiguration)}.{nameof(LSCoreAuthUserPassConfiguration.Audience)} "
+					+ "must not be empty; tokens are validated against it.",
+				nameof(configuration)
+			);
 	}
 
 	public static void UseLSCoreAuthUserPass<TEntityIdentifier>(this WebApplication app)
