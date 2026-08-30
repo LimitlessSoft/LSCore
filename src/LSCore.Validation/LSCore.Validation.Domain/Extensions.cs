@@ -10,14 +10,17 @@ public static class Extensions
 		where T : class
 	{
 		if (Container.ServiceProvider == null)
-			throw new Exception(
+			throw new InvalidOperationException(
 				"To be able to use Validate method, you must call IHost.UseLSCoreDependencyInjection() as first method after you build application."
 			);
 
 		var validator = (LSCoreValidatorBase<T>?)
 			Container.ServiceProvider.GetService(typeof(LSCoreValidatorBase<T>));
 		if (validator == null)
-			throw new NullReferenceException(nameof(validator));
+			throw new InvalidOperationException(
+				$"No validator registered for {typeof(T).FullName}. "
+					+ $"Ensure a class deriving from LSCoreValidatorBase<{typeof(T).Name}> exists in a scanned assembly."
+			);
 
 		var validationResult = validator.Validate(sender);
 		if (!validationResult.IsValid)
