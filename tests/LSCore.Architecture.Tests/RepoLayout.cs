@@ -73,7 +73,13 @@ internal static class RepoLayout
 	internal static IReadOnlyDictionary<string, string> Workflows { get; } =
 		Directory
 			.EnumerateFiles(Path.Combine(Root, ".github", "workflows"), "*.yml")
-			.ToDictionary(Path.GetFileName, File.ReadAllText, StringComparer.Ordinal);
+			// GetFileName is string? in the abstract; every path here comes from EnumerateFiles
+			// and always has one.
+			.ToDictionary(
+				path => Path.GetFileName(path)!,
+				File.ReadAllText,
+				StringComparer.Ordinal
+			);
 
 	/// <summary>Repo-relative project paths named by a <c>dotnet pack</c> step in the publish workflow.</summary>
 	internal static IReadOnlyList<string> PackedProjectPaths { get; } =
