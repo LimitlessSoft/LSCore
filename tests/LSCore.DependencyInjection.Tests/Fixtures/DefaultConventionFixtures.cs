@@ -36,6 +36,15 @@ public interface IIEchoContract;
 /// <summary>An interface whose own name matches the convention; the <c>IsClass</c> guard skips it.</summary>
 public interface IEchoContract : IIEchoContract;
 
+/// <summary>
+/// A class whose implemented interface <em>contains</em> the conventional name without being it.
+/// The default scanner compares <c>Type.Name</c> for equality, so this is not registered -- unlike
+/// the mapper scanner, which uses <c>Contains</c> and has exactly this false-positive.
+/// </summary>
+public interface ISubstringCandidateExtra;
+
+public class SubstringCandidate : ISubstringCandidateExtra;
+
 public interface INestedCandidate;
 
 public class Outer

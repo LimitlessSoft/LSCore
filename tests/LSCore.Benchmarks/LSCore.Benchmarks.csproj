@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="BenchmarkDotNet" Version="0.15.4" />
+		<PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\LSCore.ApiClient\LSCore.ApiClient.Rest\LSCore.ApiClient.Rest.csproj" />
+		<ProjectReference Include="..\..\src\LSCore.Auth\LSCore.Auth.UserPass.Domain\LSCore.Auth.UserPass.Domain.csproj" />
+		<ProjectReference Include="..\..\src\LSCore.Common\LSCore.Common.Extensions\LSCore.Common.Extensions.csproj" />
+		<ProjectReference Include="..\..\src\LSCore.DependencyInjection\LSCore.DependencyInjection.csproj" />
+		<ProjectReference Include="..\..\src\LSCore.Mapper\LSCore.Mapper.Domain\LSCore.Mapper.Domain.csproj" />
+	</ItemGroup>
+</Project>

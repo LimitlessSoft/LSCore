@@ -64,6 +64,18 @@ public class DefaultConventionsTests : GlobalStateTestBase
 		services.ShouldNotContain(x => x.ServiceType == typeof(IIEchoContract));
 	}
 
+	// The match is equality on Type.Name, not containment. Loosening it to Contains would bind
+	// SubstringCandidate to ISubstringCandidateExtra, which is the false-positive the mapper
+	// scanner already has -- so this is what keeps the default scanner from acquiring it too.
+	[Fact]
+	public void Scan_interface_merely_containing_the_conventional_name_is_not_registered()
+	{
+		var services = DiTestHost.Scan();
+
+		services.ShouldNotContain(x => x.ServiceType == typeof(ISubstringCandidateExtra));
+		services.ShouldNotContain(x => x.ImplementationType == typeof(SubstringCandidate));
+	}
+
 	[Fact]
 	public void Scan_class_whose_interface_name_does_not_match_is_not_registered()
 	{
