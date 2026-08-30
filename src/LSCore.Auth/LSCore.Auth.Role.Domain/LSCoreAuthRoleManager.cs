@@ -9,6 +9,9 @@ public class LSCoreAuthRoleManager<TAuthEntityIdentifier, TRole>(
 {
 	public bool IsInRole(TAuthEntityIdentifier identifier, params TRole[] role)
 	{
+		if (role == null || role.Length == 0)
+			return false;
+
 		var user = userRepository.GetOrDefault(identifier);
 		return user != null && role.Contains(user.Role);
 	}
