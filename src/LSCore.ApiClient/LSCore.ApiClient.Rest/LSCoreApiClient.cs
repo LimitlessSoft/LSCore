@@ -23,10 +23,11 @@ public abstract class LSCoreApiClient
 		if (response == null)
 			throw new LSCoreBadRequestException("Response is null.");
 
+		if (response.IsSuccessStatusCode)
+			return;
+
 		switch (response.StatusCode)
 		{
-			case HttpStatusCode.OK:
-				return;
 			case HttpStatusCode.BadRequest:
 				throw new LSCoreBadRequestException("Microservice API returned bad request.");
 			case HttpStatusCode.Unauthorized:
@@ -36,8 +37,8 @@ public abstract class LSCoreApiClient
 			case HttpStatusCode.NotFound:
 				throw new LSCoreNotFoundException();
 			default:
-				throw new LSCoreBadRequestException(
-					"Microservice API returned unhandled exception."
+				throw new LSCoreInternalException(
+					$"Microservice API returned unhandled status code {(int)response.StatusCode}."
 				);
 		}
 	}
