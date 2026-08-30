@@ -11,7 +11,7 @@ builder.AddLSCoreAuthKey(
 	new LSCoreAuthKeyConfiguration
 	{
 		ValidKeys = ["ThisIsFirstValidKey", "ThisIsSecondValidKey"],
-		BreakOnFailedAuth = false
+		BreakOnFailedAuth = false,
 	}
 );
 builder.AddLSCoreAuthUserPass<string, AuthManager, UserRepository>(

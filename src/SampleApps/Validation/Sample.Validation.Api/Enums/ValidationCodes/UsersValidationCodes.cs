@@ -8,5 +8,5 @@ public enum UsersValidationCodes
 	UVC_001,
 
 	[LSCoreValidationMessage("Password must contains at least one number and one letter.")]
-	UVC_002
+	UVC_002,
 }

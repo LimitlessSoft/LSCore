@@ -13,29 +13,29 @@ public class ProductRepository : IProductRepository
 			Id = 1,
 			Name = "Product 1",
 			CreatedAt = DateTime.UtcNow,
-			IsActive = true
+			IsActive = true,
 		},
 		new()
 		{
 			Id = 2,
 			Name = "Product 2",
 			CreatedAt = DateTime.UtcNow,
-			IsActive = true
+			IsActive = true,
 		},
 		new()
 		{
 			Id = 3,
 			Name = "Product 3",
 			CreatedAt = DateTime.UtcNow,
-			IsActive = false
+			IsActive = false,
 		},
 		new()
 		{
 			Id = 4,
 			Name = "Product 4",
 			CreatedAt = DateTime.UtcNow,
-			IsActive = true
-		}
+			IsActive = true,
+		},
 	];
 
 	public ProductEntity Get(int id)

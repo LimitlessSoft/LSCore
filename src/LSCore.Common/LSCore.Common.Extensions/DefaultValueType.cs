@@ -2,7 +2,7 @@ namespace LSCore.Common.Extensions;
 
 public enum DefaultValueType
 {
-    Null,
-    Empty,
-    Self
+	Null,
+	Empty,
+	Self,
 }

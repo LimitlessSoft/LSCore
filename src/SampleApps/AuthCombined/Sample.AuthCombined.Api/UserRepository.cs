@@ -16,7 +16,7 @@ public class UserRepository : ILSCoreAuthUserPassIdentityEntityRepository<string
 			{
 				Id = 1,
 				Password = LSCoreAuthUserPassHelpers.HashPassword("SomePassword"),
-				Username = "FirstUser"
+				Username = "FirstUser",
 			}
 		);
 		_users.Add(
@@ -24,7 +24,7 @@ public class UserRepository : ILSCoreAuthUserPassIdentityEntityRepository<string
 			{
 				Id = 2,
 				Password = LSCoreAuthUserPassHelpers.HashPassword("SomePassword"),
-				Username = "SecondUser"
+				Username = "SecondUser",
 			}
 		);
 		_users.Add(
@@ -32,7 +32,7 @@ public class UserRepository : ILSCoreAuthUserPassIdentityEntityRepository<string
 			{
 				Id = 3,
 				Password = LSCoreAuthUserPassHelpers.HashPassword("SomePassword"),
-				Username = "ThirdUser"
+				Username = "ThirdUser",
 			}
 		);
 	}

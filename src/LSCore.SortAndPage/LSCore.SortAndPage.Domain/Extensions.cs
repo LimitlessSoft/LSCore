@@ -26,7 +26,7 @@ public static class Extensions
 				request.PageSize,
 				source.Count()
 			),
-			Payload = source.SortAndPageQuery(request, sortRules).ToList()
+			Payload = source.SortAndPageQuery(request, sortRules).ToList(),
 		};
 	}
 
@@ -60,7 +60,7 @@ public static class Extensions
 				.SortAndPageQuery(request, sortRules)
 				.AsEnumerable()
 				.Select(mapFunc)
-				.ToList()
+				.ToList(),
 		};
 	}
 }
