@@ -43,8 +43,13 @@ fs.exists('./version-upgrade.config', (exists) => {
   let currentMinor = parseInt(split[1]);
   let currentMajor = parseInt(split[0]);
 
-  // if args contains --upgrade-minor, upgrade minor version
-  if (args.includes('--upgrade-minor')) {
+  // --upgrade-major wins over --upgrade-minor; with neither, the bump is a patch.
+  // The major number tracks the targeted .NET version (10.x.x -> net10.0), so a major
+  // bump is never routine -- it also means retargeting <TargetFramework> across every
+  // project. See .claude/skills/release/SKILL.md.
+  if (args.includes('--upgrade-major')) {
+    config.nextVersion = `${currentMajor + 1}.0.0`;
+  } else if (args.includes('--upgrade-minor')) {
     config.nextVersion = `${currentMajor}.${currentMinor + 1}.0`;
   } else {
     config.nextVersion = `${currentMajor}.${currentMinor}.${currentPatch + 1}`;
