@@ -27,34 +27,58 @@
 	</PropertyGroup>
 
 	<!--
-		Linked into every test assembly, including LSCore.TestKit, so the inotify exhaustion it
-		prevents cannot come back through a project that forgot to opt in.
+		Linked into every project under tests/, so the inotify exhaustion it prevents cannot come
+		back through one that forgot to opt in.
 	-->
 	<ItemGroup>
 		<Compile Include="$(MSBuildThisFileDirectory)TestHostSettings.cs" Link="TestHostSettings.cs" />
 	</ItemGroup>
 
-	<!-- Everything under tests/ gets the assertion and mocking libraries. -->
-	<ItemGroup>
+	<!-- Every test project gets the assertion and mocking libraries. -->
+	<ItemGroup Condition="'$(MSBuildProjectName)' != 'LSCore.Benchmarks'">
 		<PackageReference Include="Shouldly" Version="4.3.0" />
 		<PackageReference Include="NSubstitute" Version="6.2.0" />
 	</ItemGroup>
 
 	<!--
-    The runner goes to the test projects only. LSCore.TestKit is a plain class library of
-    shared fixtures; giving it the runner would make `dotnet test` discover an executable with
-    zero tests.
+    The runner goes to the test projects only. Two projects under tests/ hold no tests:
+    LSCore.TestKit is a plain class library of shared fixtures, and LSCore.Benchmarks is a
+    BenchmarkDotNet console app. Giving either one the runner would make `dotnet test` discover an
+    executable with no tests in it, and (for the benchmarks) start a benchmark run in the middle
+    of the test suite.
   -->
-	<PropertyGroup Condition="'$(MSBuildProjectName)' != 'LSCore.TestKit'">
+	<PropertyGroup>
+		<LSCoreTestProject>true</LSCoreTestProject>
+		<LSCoreTestProject
+			Condition="'$(MSBuildProjectName)' == 'LSCore.TestKit' or '$(MSBuildProjectName)' == 'LSCore.Benchmarks'"
+		>false</LSCoreTestProject>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(LSCoreTestProject)' == 'true'">
 		<OutputType>Exe</OutputType>
 	</PropertyGroup>
 
-	<ItemGroup Condition="'$(MSBuildProjectName)' != 'LSCore.TestKit'">
+	<ItemGroup Condition="'$(LSCoreTestProject)' == 'true'">
 		<PackageReference Include="xunit.v3" Version="4.0.0" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(MSBuildProjectName)' == 'LSCore.TestKit'">
 		<PackageReference Include="xunit.v3.extensibility.core" Version="4.0.0" />
 		<PackageReference Include="xunit.v3.assert" Version="4.0.0" />
+	</ItemGroup>
+
+	<!--
+    Mutation testing only. Stryker.NET drives tests through VSTest and does not yet support
+    Microsoft.Testing.Platform (stryker-mutator/stryker-net#3094), which is the runner the suite
+    normally uses. Setting STRYKER_RUN=true in the environment puts the VSTest adapter alongside
+    the xUnit v3 runner for that build, so the mutation run has something it can drive.
+
+    MSBuild reads environment variables as properties, so nothing has to pass this through; see
+    .github/workflows/mutation-testing.yml and tests/README.md. An ordinary `dotnet test` never
+    sets it and keeps running on Microsoft.Testing.Platform.
+  -->
+	<ItemGroup Condition="'$(STRYKER_RUN)' == 'true' and '$(LSCoreTestProject)' == 'true'">
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+		<PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
 	</ItemGroup>
 </Project>
