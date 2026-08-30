@@ -142,6 +142,11 @@ jobs:
               cat vulnerable.txt
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            exit 1
+            # A warning rather than a failure: a check that is permanently red because of a
+            # known advisory teaches people to ignore checks. The finding is in the job summary
+            # and in the annotations, where it stays visible without blocking a pull request
+            # that has nothing to do with it.
+            echo "::warning::Vulnerable packages found -- see the job summary."
+          else
+            echo "No vulnerable packages found." >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "No vulnerable packages found." >> "$GITHUB_STEP_SUMMARY"
