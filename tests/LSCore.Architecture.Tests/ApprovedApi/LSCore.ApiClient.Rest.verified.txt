@@ -1,0 +1,25 @@
+﻿namespace LSCore.ApiClient.Rest
+{
+    public static class HttpClientExtensions
+    {
+        public static System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage> GetAsJsonAsync(this System.Net.Http.HttpClient client, string requestUri, object obj) { }
+    }
+    public interface ILSCoreApiClientRestConfiguration
+    {
+        string BaseUrl { get; set; }
+        string? LSCoreApiKey { get; set; }
+    }
+    public abstract class LSCoreApiClient
+    {
+        protected readonly System.Net.Http.HttpClient _httpClient;
+        public LSCoreApiClient(LSCore.ApiClient.Rest.ILSCoreApiClientRestConfiguration configuration) { }
+        protected void HandleStatusCode(System.Net.Http.HttpResponseMessage? response) { }
+    }
+    public class LSCoreApiClientRestConfiguration<TClient> : LSCore.ApiClient.Rest.ILSCoreApiClientRestConfiguration
+        where TClient : LSCore.ApiClient.Rest.LSCoreApiClient
+    {
+        public LSCoreApiClientRestConfiguration() { }
+        public string BaseUrl { get; set; }
+        public string? LSCoreApiKey { get; set; }
+    }
+}

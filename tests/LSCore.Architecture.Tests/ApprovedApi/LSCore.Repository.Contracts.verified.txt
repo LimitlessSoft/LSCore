@@ -1,0 +1,62 @@
+﻿namespace LSCore.Repository.Contracts
+{
+    public interface ILSCoreCurrentUserProvider
+    {
+        long? CurrentUserId { get; }
+    }
+    public interface ILSCoreDbContext
+    {
+        int SaveChanges();
+        Microsoft.EntityFrameworkCore.DbSet<T> Set<T>()
+            where T :  class;
+    }
+    public interface ILSCoreEntity : LSCore.Repository.Contracts.ILSCoreEntityBase
+    {
+        System.DateTime CreatedAt { get; set; }
+        long CreatedBy { get; set; }
+        new long Id { get; set; }
+        bool IsActive { get; set; }
+        System.DateTime? UpdatedAt { get; set; }
+        long? UpdatedBy { get; set; }
+    }
+    public interface ILSCoreEntityBase
+    {
+        long Id { get; set; }
+    }
+    public interface ILSCoreEntityMap<TEntity>
+        where TEntity :  class
+    {
+        System.Action<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity>> Mapper { get; }
+        Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> Map(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> entityTypeBuilder);
+    }
+    public interface ILSCoreRepositoryBase<TEntity>
+        where TEntity : LSCore.Repository.Contracts.LSCoreEntity
+    {
+        TEntity Get(long id);
+        System.Linq.IQueryable<TEntity> GetMultiple();
+        TEntity? GetOrDefault(long id);
+        void HardDelete(System.Collections.Generic.IEnumerable<TEntity> entities);
+        void HardDelete(System.Collections.Generic.IEnumerable<long> ids);
+        void HardDelete(TEntity entity);
+        void HardDelete(long id);
+        void Insert(System.Collections.Generic.IEnumerable<TEntity> entities);
+        void Insert(TEntity entity);
+        void SoftDelete(System.Collections.Generic.IEnumerable<TEntity> entities);
+        void SoftDelete(System.Collections.Generic.IEnumerable<long> ids);
+        void SoftDelete(TEntity entity);
+        void SoftDelete(long id);
+        void Update(System.Collections.Generic.IEnumerable<TEntity> entities);
+        void Update(TEntity entity);
+        void UpdateOrInsert(TEntity entity);
+    }
+    public class LSCoreEntity : LSCore.Repository.Contracts.ILSCoreEntity, LSCore.Repository.Contracts.ILSCoreEntityBase
+    {
+        public LSCoreEntity() { }
+        public System.DateTime CreatedAt { get; set; }
+        public long CreatedBy { get; set; }
+        public long Id { get; set; }
+        public bool IsActive { get; set; }
+        public System.DateTime? UpdatedAt { get; set; }
+        public long? UpdatedBy { get; set; }
+    }
+}

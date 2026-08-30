@@ -1,0 +1,12 @@
+﻿namespace LSCore.Mapper.Domain
+{
+    public static class Extensions
+    {
+        public static TDestination ToMapped<TSource, TDestination>(this TSource source)
+            where TSource :  class
+            where TDestination :  class { }
+        public static System.Collections.Generic.List<TDestination> ToMappedList<TSource, TDestination>(this System.Collections.Generic.IEnumerable<TSource> sender)
+            where TSource :  class
+            where TDestination :  class { }
+    }
+}

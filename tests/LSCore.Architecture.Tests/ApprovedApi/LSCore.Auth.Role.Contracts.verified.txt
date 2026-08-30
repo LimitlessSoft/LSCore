@@ -1,0 +1,24 @@
+﻿namespace LSCore.Auth.Role.Contracts
+{
+    public interface ILSCoreAuthRoleEntity<out TEntityIdentifier, TRole> : LSCore.Auth.Contracts.ILSCoreAuthEntity<TEntityIdentifier>
+        where TRole : System.Enum
+    {
+        TRole Role { get; set; }
+    }
+    public interface ILSCoreAuthRoleIdentityEntityRepository<TAuthEntityIdentifier, TRole>
+        where TRole : System.Enum
+    {
+        LSCore.Auth.Role.Contracts.ILSCoreAuthRoleEntity<TAuthEntityIdentifier, TRole>? GetOrDefault(TAuthEntityIdentifier identifier);
+    }
+    public interface ILSCoreAuthRoleManager<in TAuthEntityIdentifier, in TRole>
+        where in TRole : System.Enum
+    {
+        bool IsInRole(TAuthEntityIdentifier identifier, params TRole[] role);
+    }
+    public class LSCoreAuthRoleAttribute<TRole> : LSCore.Auth.Contracts.LSCoreAuthAttribute
+        where TRole : System.Enum
+    {
+        public LSCoreAuthRoleAttribute(params TRole[] roles) { }
+        public TRole[] Roles { get; }
+    }
+}

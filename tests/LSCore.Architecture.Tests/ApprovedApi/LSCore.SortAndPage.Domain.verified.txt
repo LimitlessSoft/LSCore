@@ -1,0 +1,12 @@
+﻿namespace LSCore.SortAndPage.Domain
+{
+    public static class Extensions
+    {
+        public static LSCore.SortAndPage.Contracts.LSCoreSortedAndPagedResponse<T> ToSortedAndPagedResponse<T, TSortColumn>(this System.Linq.IQueryable<T> source, LSCore.SortAndPage.Contracts.LSCoreSortableAndPageableRequest<TSortColumn> request, System.Collections.Generic.Dictionary<TSortColumn, LSCore.SortAndPage.Contracts.LSCoreSortRule<T>> sortRules)
+            where T :  class
+            where TSortColumn :  struct { }
+        public static LSCore.SortAndPage.Contracts.LSCoreSortedAndPagedResponse<TPayload> ToSortedAndPagedResponse<T, TSortColumn, TPayload>(this System.Linq.IQueryable<T> source, LSCore.SortAndPage.Contracts.LSCoreSortableAndPageableRequest<TSortColumn> request, System.Collections.Generic.Dictionary<TSortColumn, LSCore.SortAndPage.Contracts.LSCoreSortRule<T>> sortRules, System.Func<T, TPayload> mapFunc)
+            where T :  class
+            where TSortColumn :  struct { }
+    }
+}

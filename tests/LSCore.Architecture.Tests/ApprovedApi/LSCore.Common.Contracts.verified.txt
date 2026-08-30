@@ -1,0 +1,9 @@
+﻿namespace LSCore.Common.Contracts
+{
+    public class LSCoreIdRequest
+    {
+        public LSCoreIdRequest() { }
+        public LSCoreIdRequest(long id) { }
+        public long Id { get; set; }
+    }
+}

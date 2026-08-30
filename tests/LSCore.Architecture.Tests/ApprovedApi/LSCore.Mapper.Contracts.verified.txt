@@ -1,0 +1,9 @@
+﻿namespace LSCore.Mapper.Contracts
+{
+    public interface ILSCoreMapper<in TSource, out TDestination>
+        where in TSource :  class
+        where out TDestination :  class
+    {
+        TDestination ToMapped(TSource source);
+    }
+}
