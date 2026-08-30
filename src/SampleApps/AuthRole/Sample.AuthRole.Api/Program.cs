@@ -24,3 +24,6 @@ app.UseLSCoreAuthUserPass<string>();
 app.UseLSCoreAuthRole<string, UserRole>();
 app.MapControllers();
 app.Run();
+
+// Exists so the integration tests can reference this app's entry point.
+public partial class Program { }
