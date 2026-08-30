@@ -1,0 +1,1 @@
+﻿[{"PropertyName":"Name","ErrorMessage":"'Name' must be at least 5 characters.","AttemptedValue":"ab","CustomState":{"Field":"name","Retryable":true},"Severity":1,"ErrorCode":"NAME_TOO_SHORT","FormattedMessagePlaceholderValues":{"MinLength":5,"MaxLength":-1,"TotalLength":2,"PropertyName":"Name","PropertyValue":"ab","PropertyPath":"Name"}}]
