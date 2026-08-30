@@ -1,0 +1,13 @@
+﻿namespace LSCore.Validation.Domain
+{
+    public static class Extensions
+    {
+        public static void Validate<T>(this T sender)
+            where T :  class { }
+    }
+    public class LSCoreValidatorBase<TRequest> : FluentValidation.AbstractValidator<TRequest>, LSCore.Validation.Contracts.ILSCoreValidator<TRequest>
+        where TRequest :  class
+    {
+        public LSCoreValidatorBase() { }
+    }
+}

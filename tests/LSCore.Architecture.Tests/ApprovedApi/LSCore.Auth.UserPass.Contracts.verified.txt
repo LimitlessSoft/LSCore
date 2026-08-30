@@ -1,0 +1,41 @@
+﻿namespace LSCore.Auth.UserPass.Contracts
+{
+    public interface ILSCoreAuthUserPassEntity<out TEntityIdentifier> : LSCore.Auth.Contracts.ILSCoreAuthEntity<TEntityIdentifier>
+    {
+        string Password { get; set; }
+        string? RefreshToken { get; set; }
+    }
+    public interface ILSCoreAuthUserPassIdentityEntityRepository<TEntityIdentifier>
+    {
+        LSCore.Auth.UserPass.Contracts.ILSCoreAuthUserPassEntity<TEntityIdentifier>? GetOrDefault(TEntityIdentifier identifier);
+        void SetRefreshToken(TEntityIdentifier entityIdentifier, string? refreshToken);
+    }
+    public interface ILSCoreAuthUserPassManager<in TEntityIdentifier>
+    {
+        LSCore.Auth.Contracts.LSCoreJwt Authenticate(TEntityIdentifier identifier, string password);
+        LSCore.Auth.Contracts.LSCoreJwt Refresh(string refreshToken);
+        void RevokeRefreshToken(TEntityIdentifier identifier);
+    }
+    public class LSCoreAuthUserPassConfiguration : LSCore.Auth.Contracts.LSCoreAuthConfiguration
+    {
+        public const int DefaultPasswordHashWorkFactor = 12;
+        public const int MaxPasswordHashWorkFactor = 31;
+        public const int MinPasswordHashWorkFactor = 4;
+        public const int MinSecurityKeyBytes = 16;
+        public LSCoreAuthUserPassConfiguration() { }
+        public int AccessTokenExpirationMinutes { get; set; }
+        public bool AllowLegacyBCryptHashes { get; set; }
+        public required string Audience { get; set; }
+        public required string Issuer { get; set; }
+        public int PasswordHashWorkFactor { get; set; }
+        public string RefreshAudience { get; }
+        public int RefreshTokenExpirationDays { get; set; }
+        public required string SecurityKey { get; set; }
+        public System.TimeSpan TokenSkew { get; set; }
+    }
+    public static class LSCoreAuthUserPassTokenValidation
+    {
+        public static Microsoft.IdentityModel.Tokens.TokenValidationParameters CreateAccessTokenParameters(LSCore.Auth.UserPass.Contracts.LSCoreAuthUserPassConfiguration configuration) { }
+        public static Microsoft.IdentityModel.Tokens.TokenValidationParameters CreateRefreshTokenParameters(LSCore.Auth.UserPass.Contracts.LSCoreAuthUserPassConfiguration configuration) { }
+    }
+}

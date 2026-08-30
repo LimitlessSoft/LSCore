@@ -1,0 +1,49 @@
+﻿namespace LSCore.Auth.Contracts.Constants
+{
+    public static class LSCoreAuthClaims
+    {
+        public const string Identifier = "ls:identifier";
+        public const string TokenType = "ls:token_type";
+    }
+    public static class LSCoreAuthTokenTypes
+    {
+        public const string Access = "access";
+        public const string Refresh = "refresh";
+    }
+}
+namespace LSCore.Auth.Contracts
+{
+    public interface ILSCoreAuthEntity<out TEntityIdentifier>
+    {
+        TEntityIdentifier Identifier { get; }
+    }
+    public class LSCoreAuthAttribute : System.Attribute
+    {
+        public LSCoreAuthAttribute() { }
+    }
+    public abstract class LSCoreAuthConfiguration : Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions
+    {
+        protected LSCoreAuthConfiguration() { }
+        public bool AuthAll { get; set; }
+        public bool BreakOnFailedAuth { get; set; }
+    }
+    public class LSCoreAuthContextEntity<TEntityIdentifier>
+    {
+        public LSCoreAuthContextEntity() { }
+        public TEntityIdentifier Identifier { get; set; }
+        public bool IsAuthenticated { get; }
+        public bool NotAuthenticated { get; }
+        public LSCore.Auth.Contracts.LSCoreAuthEntityType? Type { get; set; }
+    }
+    public enum LSCoreAuthEntityType
+    {
+        User = 0,
+        Key = 1,
+    }
+    public class LSCoreJwt
+    {
+        public LSCoreJwt() { }
+        public required string AccessToken { get; set; }
+        public required string RefreshToken { get; set; }
+    }
+}

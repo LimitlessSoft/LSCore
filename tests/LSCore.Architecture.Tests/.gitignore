@@ -1,0 +1,2 @@
+# Verify writes these next to the approved files when a snapshot test fails.
+*.received.*

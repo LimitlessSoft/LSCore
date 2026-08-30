@@ -1,0 +1,26 @@
+﻿namespace LSCore.Auth.Permission.Contracts
+{
+    public interface ILSCoreAuthPermissionEntity<out TEntityIdentifier, TPermission> : LSCore.Auth.Contracts.ILSCoreAuthEntity<TEntityIdentifier>
+        where TPermission : System.Enum
+    {
+        System.Collections.Generic.ICollection<TPermission> Permissions { get; set; }
+    }
+    public interface ILSCoreAuthPermissionIdentityEntityRepository<TEntityIdentifier, TPermission>
+        where TPermission : System.Enum
+    {
+        LSCore.Auth.Permission.Contracts.ILSCoreAuthPermissionEntity<TEntityIdentifier, TPermission>? GetOrDefault(TEntityIdentifier identifier);
+    }
+    public interface ILSCoreAuthPermissionManager<in TAuthEntityIdentifier, in TPermission>
+        where in TPermission : System.Enum
+    {
+        bool HasPermission(TAuthEntityIdentifier identifier, bool requireAll, params TPermission[] permissions);
+    }
+    public class LSCoreAuthPermissionAttribute<TPermission> : LSCore.Auth.Contracts.LSCoreAuthAttribute
+        where TPermission : System.Enum
+    {
+        public LSCoreAuthPermissionAttribute(params TPermission[] permissions) { }
+        public LSCoreAuthPermissionAttribute(bool requireAll, params TPermission[] permissions) { }
+        public TPermission[] Permissions { get; }
+        public bool RequireAll { get; }
+    }
+}

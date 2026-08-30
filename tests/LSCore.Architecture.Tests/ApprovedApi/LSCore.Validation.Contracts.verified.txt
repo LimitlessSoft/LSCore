@@ -1,0 +1,14 @@
+﻿namespace LSCore.Validation.Contracts
+{
+    public static class Extensions
+    {
+        public static string GetValidationMessage(this System.Enum value) { }
+        public static string GetValidationMessage(this System.Enum value, params object?[] args) { }
+    }
+    public interface ILSCoreValidator<TRequest>
+        where TRequest :  class { }
+    public class LSCoreValidationMessageAttribute : System.ComponentModel.DescriptionAttribute
+    {
+        public LSCoreValidationMessageAttribute(string description) { }
+    }
+}

@@ -1,0 +1,21 @@
+﻿namespace LSCore.Auth.Role.DependencyInjection
+{
+    public static class Extensions
+    {
+        public static void AddLSCoreAuthRole<TAuthEntityIdentifier, TRole, TLSCoreAuthRoleIdentityEntityRepository>(this Microsoft.AspNetCore.Builder.WebApplicationBuilder builder)
+            where TRole : System.Enum
+            where TLSCoreAuthRoleIdentityEntityRepository :  class, LSCore.Auth.Role.Contracts.ILSCoreAuthRoleIdentityEntityRepository<TAuthEntityIdentifier, TRole> { }
+        public static void AddLSCoreAuthRole<TAuthEntityIdentifier, TRole, TLSCoreAuthRoleManager, TLSCoreAuthRoleIdentityEntityRepository>(this Microsoft.AspNetCore.Builder.WebApplicationBuilder builder)
+            where TRole : System.Enum
+            where TLSCoreAuthRoleManager :  class, LSCore.Auth.Role.Contracts.ILSCoreAuthRoleManager<TAuthEntityIdentifier, TRole>
+            where TLSCoreAuthRoleIdentityEntityRepository :  class, LSCore.Auth.Role.Contracts.ILSCoreAuthRoleIdentityEntityRepository<TAuthEntityIdentifier, TRole> { }
+        public static void UseLSCoreAuthRole<TAuthEntityIdentifier, TRole>(this Microsoft.AspNetCore.Builder.WebApplication app)
+            where TRole : System.Enum { }
+    }
+    public class LSCoreAuthRoleMiddleware<TAuthEntityIdentifier, TRole>
+        where TRole : System.Enum
+    {
+        public LSCoreAuthRoleMiddleware(Microsoft.AspNetCore.Http.RequestDelegate next) { }
+        public System.Threading.Tasks.Task Invoke(Microsoft.AspNetCore.Http.HttpContext context) { }
+    }
+}

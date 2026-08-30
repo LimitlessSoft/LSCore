@@ -1,0 +1,28 @@
+﻿namespace LSCore.Exceptions
+{
+    public class LSCoreBadRequestException : System.Exception
+    {
+        public LSCoreBadRequestException() { }
+        public LSCoreBadRequestException(string message) { }
+    }
+    public class LSCoreForbiddenException : System.Exception
+    {
+        public LSCoreForbiddenException() { }
+        public LSCoreForbiddenException(string message) { }
+    }
+    public class LSCoreInternalException : System.Exception
+    {
+        public LSCoreInternalException() { }
+        public LSCoreInternalException(string message) { }
+    }
+    public class LSCoreNotFoundException : System.Exception
+    {
+        public LSCoreNotFoundException() { }
+        public LSCoreNotFoundException(string message) { }
+    }
+    public class LSCoreUnauthenticatedException : System.Exception
+    {
+        public LSCoreUnauthenticatedException() { }
+        public LSCoreUnauthenticatedException(string message) { }
+    }
+}
