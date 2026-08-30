@@ -26,6 +26,14 @@
 		<TestingPlatformCaptureOutput>false</TestingPlatformCaptureOutput>
 	</PropertyGroup>
 
+	<!--
+		Linked into every test assembly, including LSCore.TestKit, so the inotify exhaustion it
+		prevents cannot come back through a project that forgot to opt in.
+	-->
+	<ItemGroup>
+		<Compile Include="$(MSBuildThisFileDirectory)TestHostSettings.cs" Link="TestHostSettings.cs" />
+	</ItemGroup>
+
 	<!-- Everything under tests/ gets the assertion and mocking libraries. -->
 	<ItemGroup>
 		<PackageReference Include="Shouldly" Version="4.3.0" />

@@ -17,11 +17,17 @@ permissions:
   contents: read
 
 env:
-  # The floor the suite must not drop below, in percent of lines covered. Ratchet this up as
-  # coverage grows; do not set it above what the suite actually achieves, or the gate gets
-  # disabled instead of fixed. Branch coverage of the decision logic is the real bar -- see the
-  # coverage goals on the test suite umbrella issue.
-  MINIMUM_LINE_COVERAGE: 0
+  # Floors the suite must not drop below, measured over the 25 shipped LSCore assemblies only --
+  # test projects, LSCore.TestKit and third-party code are filtered out, or the numbers describe
+  # someone else's code. The suite currently sits at 100% line and 98.6% branch, so these leave a
+  # little headroom rather than tracking the achieved figure exactly.
+  MINIMUM_LINE_COVERAGE: 95
+  MINIMUM_BRANCH_COVERAGE: 90
+
+  # Every host a test builds watches appsettings.json for changes, and Linux caps inotify
+  # instances per user. See tests/TestHostSettings.cs -- this is the same switch, set here as
+  # well so it holds for anything that starts a host outside a test assembly.
+  DOTNET_hostBuilder__reloadConfigOnChange: false
 
 jobs:
   build-and-test:
@@ -59,6 +65,8 @@ jobs:
           --output coverage.cobertura.xml
           -- dotnet test LSCore.sln -c Release --no-build
 
+      # The filters keep the report to the assemblies LSCore actually ships. Without them the
+      # headline number is dominated by test projects and the dependencies they drag in.
       - name: Build coverage report
         if: always()
         run: >
@@ -66,21 +74,29 @@ jobs:
           -reports:coverage.cobertura.xml
           -targetdir:coverage-report
           "-reporttypes:Html;MarkdownSummaryGithub;TextSummary"
+          "-assemblyfilters:+LSCore*;-LSCore*.Tests;-LSCore.TestKit;-LSCore.IntegrationTests;-LSCore.PropertyTests;-LSCore.Benchmarks"
 
       - name: Publish coverage summary
         if: always()
         run: cat coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Enforce coverage floor
+      - name: Enforce coverage floors
         run: |
-          covered=$(sed -n 's/.*Line coverage: \([0-9.]*\)%.*/\1/p' coverage-report/Summary.txt | head -1)
-          if [ -z "$covered" ]; then
-            echo "Could not read line coverage from the report." >&2
+          line=$(sed -n 's/.*Line coverage: \([0-9.]*\)%.*/\1/p' coverage-report/Summary.txt | head -1)
+          branch=$(sed -n 's/.*Branch coverage: \([0-9.]*\)%.*/\1/p' coverage-report/Summary.txt | head -1)
+          if [ -z "$line" ] || [ -z "$branch" ]; then
+            echo "Could not read coverage from the report." >&2
             exit 1
           fi
-          echo "Line coverage: $covered% (floor: ${MINIMUM_LINE_COVERAGE}%)"
-          awk -v c="$covered" -v f="$MINIMUM_LINE_COVERAGE" \
-            'BEGIN { if (c + 0 < f + 0) { print "Below the coverage floor."; exit 1 } }'
+          echo "Line coverage:   $line% (floor: ${MINIMUM_LINE_COVERAGE}%)"
+          echo "Branch coverage: $branch% (floor: ${MINIMUM_BRANCH_COVERAGE}%)"
+          awk -v l="$line" -v lf="$MINIMUM_LINE_COVERAGE" -v b="$branch" -v bf="$MINIMUM_BRANCH_COVERAGE" '
+            BEGIN {
+              failed = 0
+              if (l + 0 < lf + 0) { print "Line coverage is below the floor."; failed = 1 }
+              if (b + 0 < bf + 0) { print "Branch coverage is below the floor."; failed = 1 }
+              exit failed
+            }'
 
       - name: Upload test results and coverage
         if: always()
