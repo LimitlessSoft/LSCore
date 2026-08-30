@@ -10,15 +10,16 @@ public static class Extensions
 		where TDestination : class
 	{
 		if (Container.ServiceProvider == null)
-			throw new Exception(
+			throw new InvalidOperationException(
 				"To be able to use ToMapped method, you must call IHost.UseLSCoreDependencyInjection() as first method after you build application."
 			);
 
 		var dtoMapper = (ILSCoreMapper<TSource, TDestination>?)
 			Container.ServiceProvider.GetService(typeof(ILSCoreMapper<TSource, TDestination>));
 		if (dtoMapper == null)
-			throw new ArgumentNullException(
-				$"Mapper <{typeof(TSource)}, {typeof(TDestination)}> not found."
+			throw new InvalidOperationException(
+				$"No mapper registered for <{typeof(TSource).FullName}, {typeof(TDestination).FullName}>. "
+					+ "Ensure a class implementing ILSCoreMapper<,> for these types exists in a scanned assembly."
 			);
 
 		return dtoMapper.ToMapped(source);
