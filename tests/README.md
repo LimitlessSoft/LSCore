@@ -73,22 +73,27 @@ inferred.
 dotnet run -c Release --project tests/LSCore.Benchmarks -- --filter '*'
 ```
 
-Measured on a 24-core Linux workstation, .NET 9, BenchmarkDotNet's short job. Treat these as orders
+Measured on a 24-core Linux workstation, .NET 10, BenchmarkDotNet's short job. Treat these as orders
 of magnitude, not as thresholds.
 
 | Benchmark | Result | What it says |
 |---|---|---|
-| `EnumDescription.CachedMember` | 15.5 ns, 24 B | The `ConcurrentDictionary` cache does its job |
-| `EnumDescription.UndefinedValue` | 36.4 ns, 88 B | A cache **miss** is never cached, so undefined values reflect on every call |
-| `EnumDescription.FlagCombination` | 47.7 ns, 120 B | Same, and a flags combination can never resolve a description |
-| `Mapper.ToMappedList` (1k items) | 143 µs, 313 KB | Resolves the mapper once per element |
-| `Mapper.ResolveOnce` (1k items) | 82 µs, 313 KB | Resolving once and reusing it is 1.7× faster |
-| `QueryString.ThreeProperties` | 721 ns, 2.3 KB | |
-| `QueryString.TenProperties` | 2.0 µs, 5.9 KB | |
-| `AssemblyScanning.Scan` | 423–489 µs, 130–182 KB | Paid once at startup, and the predicate barely changes it — every DLL beside the app is loaded before it is consulted |
+| `EnumDescription.CachedMember` | 14.4 ns, 24 B | The `ConcurrentDictionary` cache does its job |
+| `EnumDescription.UndefinedValue` | 31.2 ns, 88 B | A cache **miss** is never cached, so undefined values reflect on every call |
+| `EnumDescription.FlagCombination` | 45.7 ns, 120 B | Same, and a flags combination can never resolve a description |
+| `Mapper.ToMappedList` (1k items) | 152 µs, 313 KB | Resolves the mapper once per element |
+| `Mapper.ResolveOnce` (1k items) | 58 µs, 313 KB | Resolving once and reusing it is 2.6× faster |
+| `QueryString.ThreeProperties` | 566 ns, 2.3 KB | |
+| `QueryString.TenProperties` | 1.6 µs, 5.9 KB | |
+| `AssemblyScanning.Scan` | 241–291 µs, 73–125 KB | Paid once at startup, and the predicate barely changes it — every DLL beside the app is loaded before it is consulted |
 | `PasswordHashing` work factor 8 | 12 ms | |
 | `PasswordHashing` work factor 10 | 48 ms | |
 | `PasswordHashing` work factor **12** (the default) | **191 ms** | Deliberate. Each increment doubles it. |
+
+The .NET 9 figures this table previously carried were close enough that nothing here changed
+character across the upgrade; the reflection-bound paths (assembly scanning, query string building)
+came out somewhat faster, and BCrypt, which is bound by its own work factor rather than by the
+runtime, did not move at all.
 
 ## Trimming and Native AOT
 

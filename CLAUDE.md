@@ -1,6 +1,6 @@
 # LSCore
 
-.NET 9.0 library collection for simplifying ASP.NET Core API development.
+.NET 10.0 library collection for simplifying ASP.NET Core API development.
 
 ## Documentation
 

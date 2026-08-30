@@ -44,8 +44,9 @@ tree must be clean first or unrelated files ride along in the version commit.
 
 ```bash
 cd tools/version-upgrade
-node version-upgrade.js                 # patch:  9.1.4 -> 9.1.5
-node version-upgrade.js --upgrade-minor # minor:  9.1.4 -> 9.2.0
+node version-upgrade.js                 # patch:  10.0.0 -> 10.0.1
+node version-upgrade.js --upgrade-minor # minor:  10.0.0 -> 10.1.0
+node version-upgrade.js --upgrade-major # major:  10.0.0 -> 11.0.0
 ```
 
 Must be run from inside `tools/version-upgrade` — it resolves paths relative to the cwd. It reads
@@ -56,7 +57,8 @@ It writes csprojs via `fast-xml-parser` with 2-space indentation. That is the es
 these files, so a bump produces exactly one changed line per csproj. Do not "fix" that indentation
 to satisfy CSharpier — it will be rewritten on the next bump.
 
-**There is no major-version support.** See [Major versions](#major-versions) below.
+A major bump is never a routine one — it retargets the whole solution. See
+[Major versions](#major-versions) below before running it.
 
 Verify before pushing:
 
@@ -113,16 +115,24 @@ next one from it.
 
 ## Major versions
 
-`version-upgrade.js` only computes patch and minor bumps; there is no `--upgrade-major`. The major
-number tracks the targeted .NET version (`9.x.x` -> `net9.0`), so a major bump normally also means
-retargeting `<TargetFramework>` across all projects and updating the `Microsoft.*` package versions
-and the workflow's `dotnet-version`. Do not treat it as a routine bump — confirm the intended scope
-first, then either:
+`node version-upgrade.js --upgrade-major` bumps `X.Y.Z` to `X+1.0.0`, rewriting the csprojs and
+committing exactly like a patch or minor bump. Never hand-edit `version-upgrade.config` to fake a
+major (e.g. setting `9.9.9` so a minor bump yields `10.0.0`) — that corrupts the recorded history,
+and hand-editing 29 csprojs instead silently publishes at the wrong version if one is missed.
 
-- hand-edit `version-upgrade.config` to the version *preceding* the target (e.g. `9.9.9` so a minor
-  bump yields `10.0.0`) — a hack, and it corrupts the recorded history; or
-- set `currentVersion` directly to the target and hand-edit the csprojs; or
-- add proper `--upgrade-major` support to the script (preferred if majors will recur).
+What makes a major different is everything *around* the bump. The major number tracks the targeted
+.NET version (`10.x.x` -> `net10.0`), so releasing one also means:
+
+- retargeting `<TargetFramework>` in every csproj under `src/` and in `tests/Directory.Build.props`;
+- moving the `Microsoft.*` packages onto the matching wave, and refreshing third-party ones;
+- bumping `dotnet-version` in `.github/workflows/pack-and-publish-nuget.yml` and
+  `build-and-test.yml`, and the base images in the sample app Dockerfiles;
+- re-approving `tests/LSCore.Architecture.Tests/ApprovedApi/*.verified.txt` if the framework or a
+  dependency changed the public surface;
+- calling out the consumer-visible breaks in the release notes.
+
+Land all of that first, as ordinary PRs into the advance branch. The bump itself is the last step,
+on the advance branch, against a clean tree.
 
 ## Hotfixes
 
