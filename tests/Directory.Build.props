@@ -1,0 +1,52 @@
+<Project>
+	<!--
+    Scoped to tests/ only, so nothing here affects the shipped projects under src/.
+
+    Test projects are deliberately NOT packable and are NOT referenced from LSCore.Build.
+    The release preflight treats a <Description> as "this project is publishable", so no
+    project under tests/ may ever declare one. See .claude/skills/release/scripts/preflight.sh.
+  -->
+
+	<PropertyGroup>
+		<TargetFramework>net9.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<IsPackable>false</IsPackable>
+		<GenerateDocumentationFile>false</GenerateDocumentationFile>
+		<NoWarn>$(NoWarn);CS1591</NoWarn>
+		<RootNamespace>$(MSBuildProjectName)</RootNamespace>
+
+		<!--
+      xUnit v3 test projects are self-hosting executables running on Microsoft.Testing.Platform.
+      The .NET 10 SDK dropped VSTest support for MTP, so `dotnet test` needs this opt-in.
+    -->
+		<TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+		<TestingPlatformShowTestsFailure>true</TestingPlatformShowTestsFailure>
+		<TestingPlatformCaptureOutput>false</TestingPlatformCaptureOutput>
+	</PropertyGroup>
+
+	<!-- Everything under tests/ gets the assertion and mocking libraries. -->
+	<ItemGroup>
+		<PackageReference Include="Shouldly" Version="4.3.0" />
+		<PackageReference Include="NSubstitute" Version="6.2.0" />
+	</ItemGroup>
+
+	<!--
+    The runner goes to the test projects only. LSCore.TestKit is a plain class library of
+    shared fixtures; giving it the runner would make `dotnet test` discover an executable with
+    zero tests.
+  -->
+	<PropertyGroup Condition="'$(MSBuildProjectName)' != 'LSCore.TestKit'">
+		<OutputType>Exe</OutputType>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(MSBuildProjectName)' != 'LSCore.TestKit'">
+		<PackageReference Include="xunit.v3" Version="4.0.0" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(MSBuildProjectName)' == 'LSCore.TestKit'">
+		<PackageReference Include="xunit.v3.extensibility.core" Version="4.0.0" />
+		<PackageReference Include="xunit.v3.assert" Version="4.0.0" />
+	</ItemGroup>
+</Project>

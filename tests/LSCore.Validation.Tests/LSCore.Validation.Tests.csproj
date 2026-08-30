@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<ItemGroup>
+		<PackageReference Include="Verify.XunitV3" Version="32.0.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\LSCore.TestKit\LSCore.TestKit.csproj" />
+	</ItemGroup>
+</Project>
