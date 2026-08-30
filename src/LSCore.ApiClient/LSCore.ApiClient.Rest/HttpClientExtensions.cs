@@ -7,18 +7,29 @@ namespace LSCore.ApiClient.Rest;
 
 public static class HttpClientExtensions
 {
-	private static string ConvertToQueryParameters(object obj, bool prependWithQuestionMark = true)
-	{
-		var parameters = obj.GetType()
-			.GetProperties()
-			.SelectMany(p => FormatProperty(p, p.GetValue(obj)));
+	private static string ConvertToQueryParameters(object obj) =>
+		string.Join(
+			"&",
+			obj.GetType().GetProperties().SelectMany(p => FormatProperty(p, p.GetValue(obj)))
+		);
 
-		var query = string.Join("&", parameters);
+	/// <summary>
+	/// Appends the query parameters to <paramref name="requestUri"/> with the right separator, so
+	/// a URI that already carries a query string is extended rather than made malformed.
+	/// </summary>
+	private static string AppendQueryParameters(string requestUri, object obj)
+	{
+		var query = ConvertToQueryParameters(obj);
 
 		if (query.Length == 0)
-			return string.Empty;
+			return requestUri;
 
-		return (prependWithQuestionMark ? "?" : "") + query;
+		var separator =
+			requestUri.EndsWith('?') || requestUri.EndsWith('&') ? string.Empty
+			: requestUri.Contains('?') ? "&"
+			: "?";
+
+		return requestUri + separator + query;
 	}
 
 	private static IEnumerable<string> FormatProperty(PropertyInfo property, object? value)
@@ -77,5 +88,5 @@ public static class HttpClientExtensions
 		this HttpClient client,
 		string requestUri,
 		object obj
-	) => client.GetAsync(requestUri + ConvertToQueryParameters(obj));
+	) => client.GetAsync(AppendQueryParameters(requestUri, obj));
 }
