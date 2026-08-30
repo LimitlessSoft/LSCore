@@ -138,6 +138,34 @@ public class PackagingMetadataTests
 	}
 
 	[Fact]
+	public void Every_project_in_the_repository_targets_the_same_framework()
+	{
+		// There is no Directory.Build.props under src/, so every project file there carries its own
+		// <TargetFramework> and a retarget has to touch each one. A single missed csproj builds
+		// fine on its own and only surfaces as a restore failure in a consumer. The test projects
+		// inherit theirs from tests/Directory.Build.props, which is checked separately below.
+		var offTarget = RepoLayout
+			.SourceProjects.Where(p => p.TargetFramework != RepoLayout.TargetFramework)
+			.Select(p => $"{p.RelativePath} -> {p.TargetFramework ?? "(none)"}")
+			.ToArray();
+
+		offTarget.ShouldBeEmpty(
+			$"The packages target {RepoLayout.TargetFramework}; these projects were left behind by "
+				+ "a retarget."
+		);
+
+		var testsProps = File.ReadAllText(
+			Path.Combine(RepoLayout.Root, "tests", "Directory.Build.props")
+		);
+
+		testsProps.ShouldContain(
+			$"<TargetFramework>{RepoLayout.TargetFramework}</TargetFramework>",
+			customMessage: "tests/Directory.Build.props targets a different framework than the "
+				+ "packages, so the suite is not exercising what ships."
+		);
+	}
+
+	[Fact]
 	public void LSCore_Build_carries_the_same_version_as_the_packages()
 	{
 		// LSCore.Build ships nothing, but the version bump tool rewrites it alongside the packages,

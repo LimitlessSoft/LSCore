@@ -29,6 +29,28 @@ internal static class RepoLayout
 	internal static ProjectFile BuildProject { get; } =
 		SourceProjects.Single(p => p.Name == "LSCore.Build");
 
+	/// <summary>
+	/// The framework every shipped project targets, e.g. <c>net10.0</c>. There is no
+	/// Directory.Build.props under src/, so each csproj carries its own
+	/// <c>&lt;TargetFramework&gt;</c> — this reads the one the packages agree on, and
+	/// <see cref="ArchitectureTests"/> is what proves they do agree.
+	/// </summary>
+	internal static string TargetFramework { get; } =
+		PackableProjects
+			.Select(p => p.TargetFramework)
+			.GroupBy(tfm => tfm, StringComparer.Ordinal)
+			.OrderByDescending(g => g.Count())
+			.First()
+			.Key
+		?? throw new InvalidOperationException("No <TargetFramework> in any package.");
+
+	/// <summary>
+	/// The major version of <see cref="TargetFramework"/> as a string, e.g. <c>10</c>. The
+	/// runtime-aligned Microsoft packages version in lockstep with it.
+	/// </summary>
+	internal static string TargetFrameworkMajor { get; } =
+		TargetFramework.Replace("net", "").Split('.')[0];
+
 	internal static string PackWorkflowPath { get; } =
 		Path.Combine(Root, ".github", "workflows", "pack-and-publish-nuget.yml");
 
@@ -84,6 +106,9 @@ internal sealed class ProjectFile
 		RelativePath.StartsWith("src/SampleApps/", StringComparison.Ordinal);
 
 	internal bool IsPackable => Property("Description") is not null;
+
+	/// <summary>The framework this project targets, e.g. <c>net10.0</c>.</summary>
+	internal string? TargetFramework => Property("TargetFramework");
 
 	internal string? Property(string name) => root.Descendants(name).FirstOrDefault()?.Value;
 
