@@ -28,6 +28,12 @@ public class LSCoreAuthUserPassConfiguration : LSCoreAuthConfiguration
 	public TimeSpan TokenSkew { get; set; } = TimeSpan.FromMinutes(5);
 
 	/// <summary>
+	/// Audience of refresh tokens. Deliberately different from <see cref="Audience"/> so that a
+	/// refresh token is rejected by the bearer validation of the API it was issued for.
+	/// </summary>
+	public string RefreshAudience => $"{Audience}:refresh";
+
+	/// <summary>
 	/// BCrypt work factor used when hashing passwords. Defaults to
 	/// <see cref="DefaultPasswordHashWorkFactor"/>; raise it on faster hardware. Lowering it below
 	/// the default is not recommended. Existing hashes keep verifying after a change, because
