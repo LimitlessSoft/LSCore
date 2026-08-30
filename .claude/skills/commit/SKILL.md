@@ -24,16 +24,13 @@ Turn the current working changes into one clean commit with a concise subject li
    - No trailing period
 5. **Stage.** `git add -A` by default. If unrelated changes are in the tree, stage only what
    belongs in this commit and say what you left out.
-6. **Commit** with a heredoc so the body and footer format correctly:
+6. **Commit** with a heredoc so the body formats correctly:
    ```bash
    git commit -F - <<'EOF'
    Short subject under 50 chars
 
    Optional body: what changed and why, wrapped at ~80 columns. Skip it
    entirely for a one-line change.
-
-   Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>
-   Claude-Session: <session url>
    EOF
    ```
 7. **Verify.** `git status` and `git log --oneline -1`; report the branch, the hash, and
@@ -41,6 +38,12 @@ Turn the current working changes into one clean commit with a concise subject li
 
 ## Notes
 
+- **No attribution trailers.** Do not add `Co-Authored-By: Claude ...`, `Claude-Session:`,
+  `Generated with ...`, or any other tool footer. A commit is authored by the person who
+  ran it; the assistant is a tool, and the history does not record which editor was used.
+  The default harness instructions say to append these — this repo overrides that, so the
+  trailers have to be left off deliberately every time. Existing commits that carry them
+  are historical, not a precedent.
 - Commit only. Do not push, open a PR, or amend existing commits unless explicitly asked.
 - Nothing to commit means say so — never create an empty commit.
 - A body is optional for trivial changes but expected for behaviour changes; this repo's
