@@ -1,0 +1,15 @@
+﻿namespace LSCore.Auth.UserPass.Domain
+{
+    public static class LSCoreAuthUserPassHelpers
+    {
+        public static string HashPassword(string rawPassword, LSCore.Auth.UserPass.Contracts.LSCoreAuthUserPassConfiguration configuration) { }
+        public static string HashPassword(string rawPassword, int workFactor = 12) { }
+    }
+    public class LSCoreAuthUserPassManager<TEntityIdentifier> : LSCore.Auth.UserPass.Contracts.ILSCoreAuthUserPassManager<TEntityIdentifier>
+    {
+        public LSCoreAuthUserPassManager(LSCore.Auth.UserPass.Contracts.ILSCoreAuthUserPassIdentityEntityRepository<TEntityIdentifier> userPassIdentityEntityRepository, LSCore.Auth.UserPass.Contracts.LSCoreAuthUserPassConfiguration configuration, Microsoft.Extensions.Logging.ILogger<LSCore.Auth.UserPass.Domain.LSCoreAuthUserPassManager<TEntityIdentifier>>? logger = null) { }
+        public LSCore.Auth.Contracts.LSCoreJwt Authenticate(TEntityIdentifier identifier, string password) { }
+        public LSCore.Auth.Contracts.LSCoreJwt Refresh(string refreshToken) { }
+        public void RevokeRefreshToken(TEntityIdentifier identifier) { }
+    }
+}

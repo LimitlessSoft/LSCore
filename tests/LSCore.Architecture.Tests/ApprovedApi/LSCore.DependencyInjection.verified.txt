@@ -1,0 +1,28 @@
+﻿[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("LSCore.DependencyInjection.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("LSCore.TestKit")]
+namespace LSCore.DependencyInjection
+{
+    public static class Container
+    {
+        public static System.IServiceProvider? ServiceProvider { get; set; }
+    }
+    public static class HostApplicationBuilderExtensions
+    {
+        public static void AddLSCoreDependencyInjection(this Microsoft.Extensions.Hosting.IHostApplicationBuilder builder, string projectRootName, System.Action<LSCore.DependencyInjection.LSCoreDependencyInjectionOptions>? options = null) { }
+        public static void UseLSCoreDependencyInjection(this Microsoft.Extensions.Hosting.IHost host) { }
+    }
+    public class LSCoreDependencyInjectionOptions
+    {
+        public LSCoreDependencyInjectionOptions() { }
+        public LSCore.DependencyInjection.LSCoreDependencyInjectionScanningOptions Scan { get; }
+    }
+    public class LSCoreDependencyInjectionScanningOptions
+    {
+        public LSCoreDependencyInjectionScanningOptions() { }
+        public void DisableCallingAssembly() { }
+        public void DisableDefaultConventions() { }
+        public void DisableLSCoreDtoMappers() { }
+        public void DisableLSCoreValidators() { }
+        public void SetShouldScanAssemblyPredicate(System.Func<System.Reflection.Assembly, bool> predicate) { }
+    }
+}

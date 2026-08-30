@@ -1,0 +1,14 @@
+﻿namespace LSCore.Common.Extensions
+{
+    public enum DefaultValueType
+    {
+        Null = 0,
+        Empty = 1,
+        Self = 2,
+    }
+    public static class EnumExtensions
+    {
+        public static string GetDescription(this System.Enum value) { }
+        public static string? GetDescriptionOrDefault(this System.Enum value, LSCore.Common.Extensions.DefaultValueType defaultValueType) { }
+    }
+}

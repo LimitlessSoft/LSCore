@@ -1,0 +1,8 @@
+﻿namespace LSCore.ApiClient.Rest.DependencyInjection
+{
+    public static class WebApplicationBuilderExtensions
+    {
+        public static void AddLSCoreApiClientRest<TClient>(this Microsoft.AspNetCore.Builder.WebApplicationBuilder builder, LSCore.ApiClient.Rest.LSCoreApiClientRestConfiguration<TClient> configuration)
+            where TClient : LSCore.ApiClient.Rest.LSCoreApiClient { }
+    }
+}

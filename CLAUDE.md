@@ -38,3 +38,7 @@ full procedure, the cleanup steps, and the few things that stay shared across wo
 - Layering: Contracts (interfaces) -> Domain (implementation) -> DependencyInjection (registration + middleware)
 - DI methods: `builder.Add{Feature}()` for registration, `app.Use{Feature}()` for middleware
 - Code style enforced by CSharpier
+- Public API is approved, not assumed: `tests/LSCore.Architecture.Tests/ApprovedApi/*.verified.txt`
+  snapshots the public surface of every published package. An intentional API change means copying
+  the failing test's `.received.txt` over the matching `.verified.txt` **in the same PR**, so the
+  change is reviewable in the diff. An unintentional one is a breaking change to 28 packages.

@@ -1,0 +1,49 @@
+﻿namespace LSCore.SortAndPage.Contracts
+{
+    public class LSCorePaginationData : System.IEquatable<LSCore.SortAndPage.Contracts.LSCorePaginationData>
+    {
+        public LSCorePaginationData(int Page, int PageSize, int TotalCount) { }
+        public int Page { get; init; }
+        public int PageSize { get; init; }
+        public int TotalCount { get; init; }
+        public int TotalPages { get; }
+    }
+    public class LSCoreSortRule<T>
+        where T :  class
+    {
+        public LSCoreSortRule(System.Linq.Expressions.Expression<System.Func<T, object>> sortExpression) { }
+        public System.Linq.Expressions.Expression<System.Func<T, object>> SortExpression { get; }
+    }
+    public class LSCoreSortableAndPageableRequest<TSortColumn> : LSCore.SortAndPage.Contracts.LSCoreSortableRequest<TSortColumn>
+        where TSortColumn :  struct
+    {
+        public const int DefaultMaxPageSize = 1000;
+        public LSCoreSortableAndPageableRequest() { }
+        public int CurrentPage { get; set; }
+        public virtual int MaxPageSize { get; }
+        public int PageSize { get; set; }
+        public void Validate() { }
+    }
+    public class LSCoreSortableRequest<TSortColumn>
+        where TSortColumn :  struct
+    {
+        public LSCoreSortableRequest() { }
+        public TSortColumn? SortColumn { get; set; }
+        public System.ComponentModel.ListSortDirection SortDirection { get; set; }
+    }
+    public class LSCoreSortedAndPagedResponse<TPayload>
+    {
+        public LSCoreSortedAndPagedResponse() { }
+        public LSCore.SortAndPage.Contracts.LSCorePaginationData? Pagination { get; set; }
+        public System.Collections.Generic.List<TPayload>? Payload { get; set; }
+    }
+    public static class QueryableExtensions
+    {
+        public static System.Linq.IQueryable<T> SortAndPageQuery<T, TSortColumn>(this System.Linq.IQueryable<T> source, LSCore.SortAndPage.Contracts.LSCoreSortableAndPageableRequest<TSortColumn> request, System.Collections.Generic.Dictionary<TSortColumn, LSCore.SortAndPage.Contracts.LSCoreSortRule<T>> sortRules)
+            where T :  class
+            where TSortColumn :  struct { }
+        public static System.Linq.IQueryable<T> SortQuery<T, TSortColumn>(this System.Linq.IQueryable<T> source, LSCore.SortAndPage.Contracts.LSCoreSortableRequest<TSortColumn> request, System.Collections.Generic.Dictionary<TSortColumn, LSCore.SortAndPage.Contracts.LSCoreSortRule<T>> sortRules)
+            where T :  class
+            where TSortColumn :  struct { }
+    }
+}
