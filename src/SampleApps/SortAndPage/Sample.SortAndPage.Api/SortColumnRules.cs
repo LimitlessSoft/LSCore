@@ -9,10 +9,9 @@ public static class SortColumnRules
 	public static Dictionary<
 		ProductsSortColumn,
 		LSCoreSortRule<ProductEntity>
-	> ProductsSortColumnCodesRules =
-		new()
-		{
-			{ ProductsSortColumn.Id, new LSCoreSortRule<ProductEntity>(x => x.Id) },
-			{ ProductsSortColumn.Name, new LSCoreSortRule<ProductEntity>(x => x.Name) }
-		};
+	> ProductsSortColumnCodesRules = new()
+	{
+		{ ProductsSortColumn.Id, new LSCoreSortRule<ProductEntity>(x => x.Id) },
+		{ ProductsSortColumn.Name, new LSCoreSortRule<ProductEntity>(x => x.Name) },
+	};
 }

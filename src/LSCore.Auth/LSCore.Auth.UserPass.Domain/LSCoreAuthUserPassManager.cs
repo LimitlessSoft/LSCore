@@ -223,7 +223,7 @@ public class LSCoreAuthUserPassManager<TEntityIdentifier>(
 			new Claim(JwtRegisteredClaimNames.Sub, identifier!.ToString()!),
 			new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
 			new Claim(LSCoreAuthClaims.Identifier, identifier!.ToString()!),
-			new Claim(LSCoreAuthClaims.TokenType, tokenType)
+			new Claim(LSCoreAuthClaims.TokenType, tokenType),
 		};
 
 		var token = new JwtSecurityToken(

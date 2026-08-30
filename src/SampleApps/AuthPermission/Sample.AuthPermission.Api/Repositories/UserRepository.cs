@@ -23,7 +23,7 @@ public class UserRepository
 				Id = 1,
 				Password = LSCoreAuthUserPassHelpers.HashPassword("SomePassword"),
 				Username = "FirstUser",
-				Permissions = [UserPermission.Permission_One, UserPermission.Permission_Two]
+				Permissions = [UserPermission.Permission_One, UserPermission.Permission_Two],
 			}
 		);
 		_users.Add(
@@ -31,7 +31,7 @@ public class UserRepository
 			{
 				Id = 2,
 				Password = LSCoreAuthUserPassHelpers.HashPassword("SomePassword"),
-				Username = "SecondUser"
+				Username = "SecondUser",
 			}
 		);
 		_users.Add(
@@ -39,7 +39,7 @@ public class UserRepository
 			{
 				Id = 3,
 				Password = LSCoreAuthUserPassHelpers.HashPassword("SomePassword"),
-				Username = "ThirdUser"
+				Username = "ThirdUser",
 			}
 		);
 	}

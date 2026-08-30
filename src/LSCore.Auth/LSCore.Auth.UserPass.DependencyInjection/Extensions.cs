@@ -47,7 +47,7 @@ public static class Extensions
 							);
 
 						return Task.CompletedTask;
-					}
+					},
 				};
 			});
 		builder.Services.AddAuthorization();

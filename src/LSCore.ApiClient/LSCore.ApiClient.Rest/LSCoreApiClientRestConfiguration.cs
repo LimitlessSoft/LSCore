@@ -1,8 +1,8 @@
 namespace LSCore.ApiClient.Rest;
 
 public class LSCoreApiClientRestConfiguration<TClient> : ILSCoreApiClientRestConfiguration
-    where TClient : LSCoreApiClient
+	where TClient : LSCoreApiClient
 {
-    public string BaseUrl { get; set; }
-    public string? LSCoreApiKey { get; set; }
+	public string BaseUrl { get; set; }
+	public string? LSCoreApiKey { get; set; }
 }

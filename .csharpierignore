@@ -1,0 +1,8 @@
+# CSharpier 1.x formats XML project files as well as C#. The version bumper
+# (tools/version-upgrade/version-upgrade.js) rewrites every csproj under src/ with its own
+# two-space XML formatting on each release, so a csproj formatting gate would fail CI on every
+# version bump. Project and config files are therefore left to the bumper.
+*.csproj
+*.props
+*.targets
+*.config

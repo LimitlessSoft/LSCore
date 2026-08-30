@@ -1,0 +1,152 @@
+name: Build and test
+
+# Until this existed, nothing built a pull request: the only workflow published 28 NuGet
+# packages on a push to main, so a compile error on an advance branch was first discovered
+# while packages were being pushed to nuget.org.
+on:
+  pull_request:
+    branches: [ main, 'advance/**' ]
+  push:
+    branches: [ main, 'advance/**' ]
+
+concurrency:
+  group: build-and-test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The floor the suite must not drop below, in percent of lines covered. Ratchet this up as
+  # coverage grows; do not set it above what the suite actually achieves, or the gate gets
+  # disabled instead of fixed. Branch coverage of the decision logic is the real bar -- see the
+  # coverage goals on the test suite umbrella issue.
+  MINIMUM_LINE_COVERAGE: 0
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 9.0.x builds and runs the projects, which target net9.0. 10.0.x is what `dotnet test`
+      # needs for the Microsoft.Testing.Platform runner the suite opts into in global.json.
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+
+      - name: Restore
+        run: dotnet restore LSCore.sln
+
+      - name: Build
+        run: dotnet build LSCore.sln -c Release --no-restore
+
+      # coverlet does not run under Microsoft.Testing.Platform, so coverage is collected by
+      # wrapping the test run instead of by a collector inside it.
+      - name: Install coverage tools
+        run: |
+          dotnet tool install --global dotnet-coverage
+          dotnet tool install --global dotnet-reportgenerator-globaltool
+
+      - name: Test
+        run: >
+          dotnet-coverage collect
+          --output-format cobertura
+          --output coverage.cobertura.xml
+          -- dotnet test LSCore.sln -c Release --no-build
+
+      - name: Build coverage report
+        if: always()
+        run: >
+          reportgenerator
+          -reports:coverage.cobertura.xml
+          -targetdir:coverage-report
+          "-reporttypes:Html;MarkdownSummaryGithub;TextSummary"
+
+      - name: Publish coverage summary
+        if: always()
+        run: cat coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enforce coverage floor
+        run: |
+          covered=$(sed -n 's/.*Line coverage: \([0-9.]*\)%.*/\1/p' coverage-report/Summary.txt | head -1)
+          if [ -z "$covered" ]; then
+            echo "Could not read line coverage from the report." >&2
+            exit 1
+          fi
+          echo "Line coverage: $covered% (floor: ${MINIMUM_LINE_COVERAGE}%)"
+          awk -v c="$covered" -v f="$MINIMUM_LINE_COVERAGE" \
+            'BEGIN { if (c + 0 < f + 0) { print "Below the coverage floor."; exit 1 } }'
+
+      - name: Upload test results and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-and-coverage
+          path: |
+            coverage.cobertura.xml
+            coverage-report/**
+          if-no-files-found: warn
+
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      # Pinned: CSharpier's formatting changes between versions, so an unpinned tool would
+      # start failing this job on a release that has nothing to do with the pull request.
+      - name: Install CSharpier
+        run: dotnet tool install --global csharpier --version 1.3.0
+
+      # .csharpierignore keeps project and config files out of this, because the version bumper
+      # rewrites every csproj with its own formatting on each release.
+      - name: Check formatting
+        run: csharpier check .
+
+  vulnerable-packages:
+    name: Vulnerable packages
+    runs-on: ubuntu-latest
+    # Advisory only: a new advisory against a transitive dependency should be visible without
+    # blocking an unrelated pull request. This is the check that would have surfaced the eight
+    # high-severity advisories the legacy Microsoft.AspNetCore.Authentication 2.3.0 dragged in.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Restore
+        run: dotnet restore LSCore.sln
+
+      - name: List vulnerable packages
+        run: |
+          dotnet list LSCore.sln package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then
+            {
+              echo "### Vulnerable packages"
+              echo
+              echo '```'
+              cat vulnerable.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            # A warning rather than a failure: a check that is permanently red because of a
+            # known advisory teaches people to ignore checks. The finding is in the job summary
+            # and in the annotations, where it stays visible without blocking a pull request
+            # that has nothing to do with it.
+            echo "::warning::Vulnerable packages found -- see the job summary."
+          else
+            echo "No vulnerable packages found." >> "$GITHUB_STEP_SUMMARY"
+          fi

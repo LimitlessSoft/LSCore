@@ -7,5 +7,5 @@ namespace Sample.Mapper.Api.Mappers;
 public class ProductDtoMapper : ILSCoreMapper<ProductEntity, ProductDto>
 {
 	public ProductDto ToMapped(ProductEntity source) =>
-		new() { Id = source.Id, Name = source.Name, };
+		new() { Id = source.Id, Name = source.Name };
 }
