@@ -371,3 +371,6 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# .claude/ is agent config, not build output — protect it from [Rr]elease/ etc. above
+!.claude/**

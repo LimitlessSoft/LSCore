@@ -1,0 +1,143 @@
+---
+name: release
+description: Release a new LSCore version — bump the synchronized version, merge to main to publish all 28 NuGet packages, tag, create the GitHub release, and open the next advance branch. Use when asked to release, publish, cut a version, ship to NuGet, or prepare the next advance branch.
+---
+
+# Releasing LSCore
+
+All 28 published packages share one synchronized version number. A release is
+"get the version bump onto `main`" — publishing is a side effect of that merge.
+
+## How it actually works
+
+1. Work lands on `advance/X.Y.Z` (branch named for the version it will release).
+2. `tools/version-upgrade` rewrites `<Version>` in **every** `src/LSCore*` csproj and commits.
+3. That branch is PR'd into `main` and merged.
+4. **Any push to `main` triggers `.github/workflows/pack-and-publish-nuget.yml`**, which runs 28
+   independent `dotnet pack` + `dotnet nuget push --skip-duplicate` jobs against nuget.org.
+   Nothing else gates publishing — no tag, no manual approval, no release required.
+5. The merge commit on `main` is tagged `vX.Y.Z` (lightweight) and a GitHub release is created.
+6. A fresh `advance/<next>` branch is opened for the following version.
+
+Because `--skip-duplicate` is used, re-pushing an already-published version is a harmless no-op.
+The practical consequence is the reverse: **if the version bump is missing from the merge, the
+release silently publishes nothing new.** Always confirm the bump commit is in the PR.
+
+## Preflight
+
+Run from the repo root, on the advance branch:
+
+```bash
+bash .claude/skills/release/scripts/preflight.sh
+```
+
+It verifies: clean tree, on an `advance/*` branch, solution builds, the config version matches the
+branch name, and that packable projects and workflow jobs are still 1:1. Fix anything it reports
+before bumping.
+
+## Steps
+
+### 1. Bump the version
+
+The bumper stages the **entire repo** (`version-upgrade.sh` runs `git add ../../.`), so the working
+tree must be clean first or unrelated files ride along in the version commit.
+
+```bash
+cd tools/version-upgrade
+node version-upgrade.js                 # patch:  9.1.4 -> 9.1.5
+node version-upgrade.js --upgrade-minor # minor:  9.1.4 -> 9.2.0
+```
+
+Must be run from inside `tools/version-upgrade` — it resolves paths relative to the cwd. It reads
+the *previous released* version from `version-upgrade.config`, computes the next one, rewrites every
+`src/LSCore*` csproj, updates the config, and commits `Version upgrade to X.Y.Z`.
+
+It writes csprojs via `fast-xml-parser` with 2-space indentation. That is the established format for
+these files, so a bump produces exactly one changed line per csproj. Do not "fix" that indentation
+to satisfy CSharpier — it will be rewritten on the next bump.
+
+**There is no major-version support.** See [Major versions](#major-versions) below.
+
+Verify before pushing:
+
+```bash
+git show --stat HEAD | head -5                       # only csprojs + the config
+grep -c "<Version>X.Y.Z</Version>" $(git ls-files 'src/**/*.csproj') | grep -c ':1$'
+```
+
+### 2. Merge to main
+
+```bash
+git push origin advance/X.Y.Z
+gh pr create --base main --head advance/X.Y.Z --title "Release X.Y.Z"
+```
+
+Merging the PR is what publishes. Confirm the bump commit is in the PR before merging.
+
+### 3. Watch the publish
+
+28 jobs run in parallel; a partial failure leaves some packages published and others not.
+
+```bash
+gh run list --workflow pack-and-publish-nuget.yml --limit 1
+gh run watch <run-id>
+```
+
+If some jobs fail, fix and re-run the failed jobs — `--skip-duplicate` makes the succeeded ones
+no-ops, so a full re-run is safe.
+
+### 4. Tag and create the release
+
+Tags are lightweight and point at the **merge commit on `main`**, not the bump commit.
+
+```bash
+git checkout main && git pull
+git tag vX.Y.Z && git push origin vX.Y.Z
+gh release create vX.Y.Z --title "vX.Y.Z" \
+  --notes "[Release logs](https://github.com/LimitlessSoft/LSCore/discussions/categories/vX-Y-Z)"
+```
+
+Release notes are conventionally just that Discussions link, with the category slug being the
+version dotted-to-dashed (`9.1.3` -> `v9-1-3`). Some past releases have empty notes.
+
+### 5. Open the next advance branch
+
+```bash
+git checkout main && git pull
+git checkout -b advance/<next> && git push -u origin advance/<next>
+```
+
+Contributors branch from here and PR back into it; it is not merged to `main` until its release.
+Leave `version-upgrade.config` alone — it holds the *released* version and the bumper derives the
+next one from it.
+
+## Major versions
+
+`version-upgrade.js` only computes patch and minor bumps; there is no `--upgrade-major`. The major
+number tracks the targeted .NET version (`9.x.x` -> `net9.0`), so a major bump normally also means
+retargeting `<TargetFramework>` across all projects and updating the `Microsoft.*` package versions
+and the workflow's `dotnet-version`. Do not treat it as a routine bump — confirm the intended scope
+first, then either:
+
+- hand-edit `version-upgrade.config` to the version *preceding* the target (e.g. `9.9.9` so a minor
+  bump yields `10.0.0`) — a hack, and it corrupts the recorded history; or
+- set `currentVersion` directly to the target and hand-edit the csprojs; or
+- add proper `--upgrade-major` support to the script (preferred if majors will recur).
+
+## Hotfixes
+
+Hotfixes branch from `main` as `hotfix/X.Y.Z.N` and use a fourth version segment
+(e.g. `9.1.4.1`). The bumper cannot produce these — the csprojs are edited by hand and
+`version-upgrade.config` is left at the three-part version, so config and csprojs legitimately
+disagree after a hotfix. The next ordinary bump reads the config and continues from there
+(`9.1.4` + hotfix `9.1.4.1` -> next release `9.1.5`).
+
+## Adding a new package to the release
+
+A new publishable project needs all three, or it will silently never publish:
+
+1. A `dotnet pack` + `dotnet nuget push` job in `.github/workflows/pack-and-publish-nuget.yml`.
+2. A `ProjectReference` from `src/LSCore.Build/LSCore.Build.csproj`.
+3. Pack metadata in its csproj — `<Description>`, `RepositoryUrl`, `PackageLicenseFile`,
+   `PackageReadmeFile`, plus the `None`/`Content` items pulling in `LICENSE` and `README.md`.
+   `<Description>` is what the preflight check keys on to consider a project publishable.
