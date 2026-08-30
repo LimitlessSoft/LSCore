@@ -1,6 +1,7 @@
-using System.Text;
 using LSCore.Auth.Contracts;
+using LSCore.Auth.Contracts.Constants;
 using LSCore.Auth.UserPass.Contracts;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
@@ -24,19 +25,26 @@ public static class Extensions
 			.Services.AddAuthentication()
 			.AddJwtBearer(options =>
 			{
-				options.TokenValidationParameters = new TokenValidationParameters()
+				options.TokenValidationParameters =
+					LSCoreAuthUserPassTokenValidation.CreateAccessTokenParameters(configuration);
+				options.Events = new JwtBearerEvents
 				{
-					ValidIssuer = configuration.Issuer,
-					ValidAudience = configuration.Audience,
-					IssuerSigningKey = new SymmetricSecurityKey(
-						Encoding.UTF8.GetBytes(configuration.SecurityKey)
-					),
-					RequireExpirationTime = true,
-					ClockSkew = configuration.TokenSkew,
-					ValidateIssuer = true,
-					ValidateAudience = true,
-					ValidateLifetime = true,
-					ValidateIssuerSigningKey = true
+					// Refresh tokens are signed by the same key, so the token type is verified
+					// explicitly to keep a refresh token from being used as a bearer credential.
+					OnTokenValidated = context =>
+					{
+						var tokenType = context
+							.Principal?.FindFirst(LSCoreAuthClaims.TokenType)
+							?.Value;
+						if (tokenType != LSCoreAuthTokenTypes.Access)
+							context.Fail(
+								new SecurityTokenException(
+									$"Token is not an access token ({LSCoreAuthClaims.TokenType} is '{tokenType ?? "missing"}')."
+								)
+							);
+
+						return Task.CompletedTask;
+					}
 				};
 			});
 		builder.Services.AddAuthorization();

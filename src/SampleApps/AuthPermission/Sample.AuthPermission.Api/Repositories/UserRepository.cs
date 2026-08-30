@@ -48,7 +48,7 @@ public class UserRepository
 		string identifier
 	) => _users.FirstOrDefault(x => x.Identifier == identifier);
 
-	public void SetRefreshToken(string entityIdentifier, string refreshToken)
+	public void SetRefreshToken(string entityIdentifier, string? refreshToken)
 	{
 		var user = _users.FirstOrDefault(x => x.Identifier == entityIdentifier);
 		if (user == null)
