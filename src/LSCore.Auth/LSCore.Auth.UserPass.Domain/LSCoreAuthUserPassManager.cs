@@ -6,13 +6,15 @@ using LSCore.Auth.Contracts;
 using LSCore.Auth.Contracts.Constants;
 using LSCore.Auth.UserPass.Contracts;
 using LSCore.Exceptions;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 
 namespace LSCore.Auth.UserPass.Domain;
 
 public class LSCoreAuthUserPassManager<TEntityIdentifier>(
 	ILSCoreAuthUserPassIdentityEntityRepository<TEntityIdentifier> userPassIdentityEntityRepository,
-	LSCoreAuthUserPassConfiguration configuration
+	LSCoreAuthUserPassConfiguration configuration,
+	ILogger<LSCoreAuthUserPassManager<TEntityIdentifier>>? logger = null
 ) : ILSCoreAuthUserPassManager<TEntityIdentifier>
 {
 	public LSCoreJwt Authenticate(TEntityIdentifier identifier, string password)
@@ -21,16 +23,8 @@ public class LSCoreAuthUserPassManager<TEntityIdentifier>(
 		if (entity == null)
 			throw new LSCoreForbiddenException();
 
-		try
-		{
-			if (!BCrypt.Net.BCrypt.EnhancedVerify(password, entity.Password))
-				throw new LSCoreForbiddenException();
-		}
-		catch (SaltParseException)
-		{
-			// Expected if password is not saved as a BCrypt hash
+		if (!VerifyPassword(identifier, password, entity.Password))
 			throw new LSCoreForbiddenException();
-		}
 
 		var accessToken = GenerateJwt(
 			entity.Identifier,
@@ -44,6 +38,58 @@ public class LSCoreAuthUserPassManager<TEntityIdentifier>(
 		userPassIdentityEntityRepository.SetRefreshToken(entity.Identifier, refreshToken);
 
 		return new LSCoreJwt { AccessToken = accessToken, RefreshToken = refreshToken };
+	}
+
+	/// <summary>
+	/// Verifies <paramref name="password"/> against the stored <paramref name="storedHash"/>.
+	/// </summary>
+	/// <remarks>
+	/// Stored hashes are expected to come from <see cref="LSCoreAuthUserPassHelpers.HashPassword"/>,
+	/// which uses BCrypt's <c>EnhancedHashPassword</c>. Hashes produced by plain
+	/// <c>BCrypt.HashPassword</c> are well-formed and indistinguishable by sight, but never verify
+	/// with <c>EnhancedVerify</c>, so without the retry below a migrated user table would fail
+	/// every login with no diagnostic.
+	/// </remarks>
+	/// <param name="identifier">The unique identifier of the user, logged on a hash mismatch.</param>
+	/// <param name="password">The raw password to verify.</param>
+	/// <param name="storedHash">The hash the password is verified against.</param>
+	/// <returns><c>true</c> if the password is accepted.</returns>
+	private bool VerifyPassword(TEntityIdentifier identifier, string password, string storedHash)
+	{
+		try
+		{
+			if (BCrypt.Net.BCrypt.EnhancedVerify(password, storedHash))
+				return true;
+
+			if (!BCrypt.Net.BCrypt.Verify(password, storedHash))
+				return false;
+		}
+		catch (SaltParseException)
+		{
+			// Expected if password is not saved as a BCrypt hash
+			return false;
+		}
+
+		if (configuration.AllowLegacyBCryptHashes)
+		{
+			logger?.LogWarning(
+				"Password for {Identifier} is stored as a plain BCrypt hash and was accepted because "
+					+ "AllowLegacyBCryptHashes is enabled. Rehash it with LSCoreAuthUserPassHelpers.HashPassword "
+					+ "and turn the option back off once every user has been migrated.",
+				identifier
+			);
+			return true;
+		}
+
+		logger?.LogWarning(
+			"Password for {Identifier} is stored as a plain BCrypt hash, but LSCore verifies with "
+				+ "BCrypt EnhancedVerify, so the login was rejected even though the password matched. "
+				+ "Rehash the password with LSCoreAuthUserPassHelpers.HashPassword, or set "
+				+ "AllowLegacyBCryptHashes on LSCoreAuthUserPassConfiguration to accept the old hashes "
+				+ "while migrating.",
+			identifier
+		);
+		return false;
 	}
 
 	/// <summary>
