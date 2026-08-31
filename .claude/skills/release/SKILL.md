@@ -138,6 +138,17 @@ gh release create vX.Y.Z --title "vX.Y.Z" --notes "[Release logs](<printed URL>)
 Idempotent — an existing discussion with that title is reused, never duplicated — so re-running
 after a partial failure is safe. See [Release discussions](#release-discussions).
 
+Then write what actually changed into both:
+
+```bash
+bash .claude/skills/release/scripts/release-notes.sh X.Y.Z            # preview
+bash .claude/skills/release/scripts/release-notes.sh X.Y.Z --apply    # write both
+```
+
+`release-notes.sh` builds the notes from the pull requests merged since the previous release and
+writes them to the GitHub release **and** the discussion body, replacing the bare link. Run it once
+the release and the discussion exist. See [Release notes](#release-notes).
+
 ### 5. Refresh the public docs
 
 The public site states the current version and target framework in prose -- "targets **.NET 10.0**
@@ -211,6 +222,33 @@ Discussions are posted into the first category that exists out of `LSCORE_RELEAS
 `Releases`, then `General`, so making a `Releases` category later moves new releases into it with
 no code change. Change discussions keep the existing workflow labels — `accepted`, `implemented`,
 `on hold`, `wontfix` — alongside the version label.
+
+## Release notes
+
+A release used to ship with notes consisting of one "Release logs" link, which said nothing about
+what changed. `release-notes.sh` assembles them from the pull requests merged since the previous
+tag -- every PR title is already a serviceable one-line description -- and writes them to the
+GitHub release *and* the release discussion body.
+
+```bash
+bash .claude/skills/release/scripts/release-notes.sh 10.0.1            # print them
+bash .claude/skills/release/scripts/release-notes.sh 10.0.1 --apply    # write both
+```
+
+Entries are grouped **Features / Fixes / Internal**, sorted by PR number, with a footer linking the
+label view and a `compare` changelog. Grouping is decided per PR, in order:
+
+1. an `internal` label on the PR forces it into Internal;
+2. a branch named for test, CI, skill or release plumbing is Internal;
+3. otherwise it is consumer-facing only if it touched a publishable project (`src/LSCore*`) --
+   changes confined to `src/SampleApps`, `tests/` or `.github/` are not.
+
+Neither signal works alone, which is why both are used: the .NET 10 upgrade touched only csprojs,
+while the CI pull request touched nine `.cs` files under `src/LSCore*`. When a PR still lands in the
+wrong group, label it `internal` rather than editing the notes by hand — the next run overwrites
+hand edits.
+
+The version bump and the release merge are dropped; they are mechanics, not changes.
 
 ## Public docs sweep
 
