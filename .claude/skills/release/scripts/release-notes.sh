@@ -32,12 +32,15 @@ tag="v$version"
 
 # Range: previous release tag .. this one. Before tagging, measure to HEAD instead so the notes can
 # be previewed while preparing the release.
-prev=$(git tag -l 'v*' | sort -V | grep -B1 -Fx "$tag" | head -1)
-if [ -z "$prev" ] || [ "$prev" = "$tag" ]; then
-  prev=$(git tag -l 'v*' | sort -V | tail -1)
+all_tags=$(git tag -l 'v*' | sort -V)
+if grep -qFx "$tag" <<<"$all_tags"; then
+  prev=$(grep -B1 -Fx "$tag" <<<"$all_tags" | head -1)
+  [ "$prev" = "$tag" ] && prev=""          # the very first release has no predecessor
+else
+  prev=$(tail -1 <<<"$all_tags")           # not tagged yet: measure from the latest release
 fi
 if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then end=$tag; else end=HEAD; fi
-[ -n "$prev" ] || { echo "  FAIL no previous tag to compare against" >&2; exit 1; }
+range=${prev:+$prev..}$end
 
 titles=$(mktemp); trap 'rm -f "$titles"' EXIT
 gh pr list --repo "$repo" --state merged --limit 300 \
@@ -78,22 +81,53 @@ while read -r sha subject; do
   else
     features+="$entry"$'\n'
   fi
-done < <(git log "$prev..$end" --merges --format='%H %s')
+done < <(git log "$range" --merges --format='%H %s')
 
 # Merge order is jumbled relative to PR number; sort each group so it reads in the order the work
 # was raised.
 sortg() { [ -n "$1" ] && printf '%s' "$1" | grep . | sort -n | cut -f2-; }
-features=$(sortg "$features"); fixes=$(sortg "$fixes"); internal=$(sortg "$internal")
+if [ "${from_commits:-0}" -eq 0 ]; then
+  features=$(sortg "$features"); fixes=$(sortg "$fixes"); internal=$(sortg "$internal")
+fi
+
+# Releases before the pull-request workflow have no merge commits to read, and an empty
+# "What's changed" would assert that nothing changed. Fall back to the commit subjects, which are
+# descriptive enough ("Validator resolved as Singleton", "Write exception message to response body").
+if [ -z "$features$fixes$internal" ]; then
+  while read -r sha subject; do
+    case "$subject" in
+      "Version upgrade to "*|"Merge "*) continue ;;
+    esac
+    entry="- $subject ([\`${sha:0:7}\`](https://github.com/$repo/commit/$sha))"
+    if git diff --name-only "$sha^" "$sha" -- 'src/LSCore*' 2>/dev/null | grep -q .; then
+      features+="$entry"$'\n'
+    else
+      internal+="$entry"$'\n'
+    fi
+  done < <(git log "$range" --no-merges --format='%H %s')
+  from_commits=1
+fi
 
 notes="## What's changed"$'\n'
-[ -n "$features" ] && notes+=$'\n'"### Features"$'\n'"$features"$'\n'
+head_first="Features"
+[ "${from_commits:-0}" -eq 1 ] && head_first="Changes"
+[ -n "$features" ] && notes+=$'\n'"### $head_first"$'\n'"$features"$'\n'
 [ -n "$fixes" ]    && notes+=$'\n'"### Fixes"$'\n'"$fixes"$'\n'
 [ -n "$internal" ] && notes+=$'\n'"### Internal"$'\n'"$internal"$'\n'
-notes+=$'\n'"[Release logs](https://github.com/$repo/discussions?discussions_q=label%3A%22$tag%22) · "
-notes+="[Full changelog](https://github.com/$repo/compare/$prev...$tag)"
+# Only link the label view when that label actually exists, or older releases get a link to an
+# empty search.
+footer=""
+if gh api "repos/$repo/labels/$tag" >/dev/null 2>&1; then
+  footer="[Release logs](https://github.com/$repo/discussions?discussions_q=label%3A%22$tag%22)"
+fi
+if [ -n "$prev" ]; then
+  [ -n "$footer" ] && footer+=" · "
+  footer+="[Full changelog](https://github.com/$repo/compare/$prev...$tag)"
+fi
+[ -n "$footer" ] && notes+=$'\n'"$footer"
 
 n_f=$(grep -c . <<<"$features"); n_x=$(grep -c . <<<"$fixes"); n_i=$(grep -c . <<<"$internal")
-echo "  ok   $prev..$end — ${n_f} features, ${n_x} fixes, ${n_i} internal" >&2
+echo "  ok   $range — ${n_f} $(tr 'A-Z' 'a-z' <<<"$head_first"), ${n_x} fixes, ${n_i} internal" >&2
 
 if [ "$apply" -eq 0 ]; then
   printf '%s\n' "$notes"
@@ -110,13 +144,20 @@ else
 fi
 
 owner=${repo%/*}; name=${repo#*/}
-read -r did < <(gh api graphql -f query='
+read -r did existing_body < <(gh api graphql -f query='
 query($owner:String!,$name:String!){
   repository(owner:$owner,name:$name){
-    discussions(first:100,orderBy:{field:CREATED_AT,direction:DESC}){nodes{id title}}
+    discussions(first:100,orderBy:{field:CREATED_AT,direction:DESC}){nodes{id title body}}
   }
 }' -F owner="$owner" -F name="$name" \
-  -q "[.data.repository.discussions.nodes[] | select(.title==\"$tag\") | .id] | first // empty" 2>/dev/null)
+  -q "[.data.repository.discussions.nodes[] | select(.title==\"$tag\") | \"\(.id) \(.body | gsub(\"\\n\"; \" \"))\"] | first // empty" 2>/dev/null)
+
+# Older releases have hand-written discussion bodies -- \"Post release feedback discussion\" plus a
+# curated list of what shipped. Only a body this tooling generated may be replaced.
+if [ -n "${did:-}" ] && [ -n "${existing_body:-}" ] && [[ "$existing_body" != "$tag is released."* ]]; then
+  echo "  warn discussion '$tag' has a hand-written body — left alone" >&2
+  did=""; handwritten=1
+fi
 
 if [ -n "${did:-}" ]; then
   body="$tag is released."$'\n\n'"$notes"$'\n\n'"- [Packages on NuGet](https://www.nuget.org/profiles/LimitlessSoft)"
@@ -125,6 +166,6 @@ if [ -n "${did:-}" ]; then
     -F id="$did" -F body="$body" -q '.data.updateDiscussion.discussion.url' >/dev/null 2>&1 \
     && echo "  ok   discussion '$tag' body updated" >&2 \
     || echo "  warn could not update the '$tag' discussion" >&2
-else
+elif [ "${handwritten:-0}" -eq 0 ]; then
   echo "  warn no '$tag' discussion found — run release-discussion.sh first" >&2
 fi

@@ -250,6 +250,19 @@ hand edits.
 
 The version bump and the release merge are dropped; they are mechanics, not changes.
 
+**Releases with no pull requests.** Anything before the PR workflow has no merge commits to read,
+and an empty "What's changed" would assert that nothing changed. For those ranges the notes fall
+back to commit subjects, which carry their own weight — "Validator resolved as Singleton",
+"Write exception message to response body" — and the heading becomes **Changes**, since there are
+no branch prefixes to classify against.
+
+**It will not overwrite a body it did not write.** Older release discussions have hand-written
+bodies — "Post release feedback discussion" plus a curated list of what shipped. Only a discussion
+body starting with `vX.Y.Z is released.` is replaced; anything else is reported and left alone.
+
+The footer adapts too: the label view is linked only when that version's label exists, and the
+`compare` changelog only when there is a previous tag — the first release has neither.
+
 ## Public docs sweep
 
 `sync-public-docs.sh` only rewrites a version token when that token is **exactly a version this
