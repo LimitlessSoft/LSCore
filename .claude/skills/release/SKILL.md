@@ -38,7 +38,7 @@ It **starts by moving the checkout onto that advance branch and fast-forwarding 
 would pass on code the release does not contain. The switch happens only from a clean tree, so
 a dirty working tree fails immediately, before anything else runs.
 
-Then it verifies: solution builds, the config version matches the branch name, the host
+Then it verifies: solution builds, the config version matches the branch name, the `vX-Y-Z`
 Discussions category exists, and that packable projects and workflow jobs are still 1:1. Fix
 anything it reports before bumping.
 
@@ -129,16 +129,16 @@ git checkout main && git pull
 git tag vX.Y.Z && git push origin vX.Y.Z
 ```
 
-Then create the release discussion and its label, and use the URL it prints as the release notes:
+Then post the release announcement into that version's category, and use the URL it prints as the
+release notes:
 
 ```bash
-bash .claude/skills/release/scripts/release-discussion.sh X.Y.Z            # --dry-run to preview
+bash .claude/skills/release/scripts/release-discussion.sh X.Y.Z           # --dry-run to preview
 gh release create vX.Y.Z --title "vX.Y.Z" --notes "[Release logs](<printed URL>)"
 ```
 
-The script is idempotent — an existing label or discussion is reused, never duplicated — so
-re-running it after a partial failure is safe. See
-[Release discussions](#release-discussions) for what it does and why.
+Idempotent — an existing discussion with that title is reused, never duplicated — so re-running
+after a partial failure is safe. See [Release discussions](#release-discussions).
 
 ### 5. Open the next advance branch
 
@@ -151,45 +151,43 @@ Contributors branch from here and PR back into it; it is not merged to `main` un
 Leave `version-upgrade.config` alone — it holds the *released* version and the bumper derives the
 next one from it.
 
-Nothing to do for Discussions at this point — the per-version label is created by
-`release-discussion.sh` at release time. To open the cycle's `vX.Y.Z - preview` discussion, post it
-in the host category and label it `vX.Y.Z` so it groups with the rest of the cycle.
+Then set up the cycle's Discussions, right away:
+
+```bash
+bash .claude/skills/release/scripts/check-discussions-category.sh advance/<next>   # create if missing
+bash .claude/skills/release/scripts/release-discussion.sh <next> --preview
+```
+
+The category is the manual half — create it and drag it under **Releases** in the sidebar. Doing it
+at branch-open rather than at release time is the point: the preview thread and the change
+discussions are posted into it all through the cycle.
 
 ## Release discussions
 
-Every release gets a `vX.Y.Z` discussion, and every discussion from that cycle — the
-`vX.Y.Z - preview`, the individual change threads — carries a `vX.Y.Z` **label**. The release notes
-link to the label-filtered view, which collects them all:
-
-```
-https://github.com/LimitlessSoft/LSCore/discussions?discussions_q=label%3A"v10.0.1"
-```
+Each version has its own category (`v10.0.1` -> slug `v10-0-1`), nested under the **Releases**
+section in the Discussions sidebar. It holds that cycle's `vX.Y.Z - preview` thread, the individual
+change discussions, and the final `vX.Y.Z` announcement — and the release notes link to it.
 
 ```bash
-bash .claude/skills/release/scripts/release-discussion.sh 10.0.1 --dry-run   # preview, writes nothing
-bash .claude/skills/release/scripts/release-discussion.sh 10.0.1
+bash .claude/skills/release/scripts/release-discussion.sh 10.0.1 --preview   # when the cycle opens
+bash .claude/skills/release/scripts/release-discussion.sh 10.0.1             # at release
 ```
 
-It ensures the `vX.Y.Z` label exists, creates the discussion in the host category, applies the
-label, and prints both the discussion URL and the release-notes URL. Re-running is safe: an
-existing label or discussion with the same title is reused rather than duplicated.
+Reuse is case-insensitive, because past cycles were inconsistent (`v9.1.4 - preview` but
+`v9.1.5 - Preview`) and an exact match would post a near-duplicate. Change discussions are written
+by people during the cycle and keep the existing workflow labels — `accepted`, `implemented`,
+`on hold`, `wontfix`.
 
-**Why labels and not a category per version.** Releases 9.1.3 through 9.1.5 each had their own
-category, which is why v10.0.0 shipped with a dead notes link — nobody created `v10-0-0`. That
-could never be automated: GitHub's GraphQL schema has `createDiscussion`, `updateDiscussion` and
-the rest, but nothing for categories, and REST has no categories endpoint at all. Labels do have
-`createLabel` and `addLabelsToLabelable`, and `Discussion` implements `Labelable` — so a label
-gives the same per-cycle grouping and is fully automatable.
+**What cannot be automated, and why.** Creating the category. Both halves are closed:
 
-The one thing left by hand is the single **host category**, created once, ever:
+| | |
+|---|---|
+| Category | GraphQL has `createDiscussion`/`updateDiscussion` but **no category mutation**; REST has no `discussions/categories` endpoint (404 on GET and POST) |
+| Releases section | The API has no notion of category groups at all — `DiscussionCategory` exposes no group field and no such type exists in the schema. UI-only. |
 
-```bash
-bash .claude/skills/release/scripts/check-discussions-category.sh
-```
-
-It defaults to a category named `Releases`; `LSCORE_RELEASE_CATEGORY` points the scripts at a
-different one. Preflight runs this check, so a missing host category fails the release rather than
-surfacing as a dead link afterwards.
+So each cycle needs one hand-made category, dragged under **Releases**. Everything after that —
+the preview thread, the release announcement, the notes link — is scripted. Preflight fails when
+the category is missing, which is how v10.0.0 shipped with a dead link before this check existed.
 
 ## Major versions
 
