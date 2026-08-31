@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
-# Pre-release checks for LSCore. Run from the repo root on an advance/* branch.
+# Pre-release checks for LSCore. Run from the repo root.
+#
+# The version being released comes from the advance branch name. `advance/*` is protected, so the
+# bump is committed on a branch cut from it rather than on it directly. Pass that advance branch
+# as the first argument when the checkout is not on it:
+#
+#   bash .claude/skills/release/scripts/preflight.sh advance/10.0.1
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
@@ -11,10 +17,17 @@ warn() { printf '  warn %s\n' "$1"; }
 echo "LSCore release preflight"
 echo
 
-branch=$(git rev-parse --abbrev-ref HEAD)
+checked_out=$(git rev-parse --abbrev-ref HEAD)
+branch=${1:-$checked_out}
 case "$branch" in
-  advance/*) ok "on $branch" ;;
-  *)         bad "on '$branch', expected advance/*  (releases are cut from advance branches)" ;;
+  advance/*)
+    if [ "$branch" = "$checked_out" ]; then
+      ok "on $branch"
+    else
+      ok "releasing $branch, from $checked_out"
+    fi
+    ;;
+  *) bad "'$branch' is not an advance/* branch  (pass one as the first argument, e.g. advance/10.0.1)" ;;
 esac
 
 if [ -z "$(git status --porcelain)" ]; then
