@@ -1,0 +1,9 @@
+﻿namespace LSCore.Auth.Role.Domain
+{
+    public class LSCoreAuthRoleManager<TAuthEntityIdentifier, TRole> : LSCore.Auth.Role.Contracts.ILSCoreAuthRoleManager<TAuthEntityIdentifier, TRole>
+        where TRole : System.Enum
+    {
+        public LSCoreAuthRoleManager(LSCore.Auth.Role.Contracts.ILSCoreAuthRoleIdentityEntityRepository<TAuthEntityIdentifier, TRole> userRepository) { }
+        public bool IsInRole(TAuthEntityIdentifier identifier, params TRole[] role) { }
+    }
+}

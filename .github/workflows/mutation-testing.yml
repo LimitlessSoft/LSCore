@@ -1,0 +1,109 @@
+name: Mutation testing
+
+# Deliberately not part of the pull request gate. A mutation run rebuilds and re-tests the code
+# once per mutant, so it takes minutes where `dotnet test` takes seconds; making every pull request
+# wait for it would buy nothing that a nightly run and a manual trigger do not.
+on:
+  workflow_dispatch:
+    inputs:
+      unit:
+        description: 'Only units whose name contains this (e.g. "Pagination"). Empty runs them all.'
+        required: false
+        default: ''
+  schedule:
+    # 03:00 UTC. Nothing depends on the result landing by any particular time; this is just off
+    # peak for the hosted runners.
+    - cron: '0 3 * * *'
+
+concurrency:
+  group: mutation-testing-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The floor the mutation score must not drop below, in percent of mutants killed. The suite
+  # kills 47 of 47 scored mutants, so this is a little below what it actually achieves rather
+  # than an aspiration -- a threshold above what the suite reaches gets disabled rather than
+  # fixed. Two further mutants are marked equivalent in tests/mutation/mutants.json, each with a
+  # written justification, and are excluded from the score.
+  MINIMUM_MUTATION_SCORE: 95
+
+  # The suite runs on Microsoft.Testing.Platform, and a hosted runner's inotify instance limit is
+  # low enough that many concurrent hosts watching appsettings.json exhaust it. Polling costs a
+  # little CPU and removes the failure mode.
+  DOTNET_USE_POLLING_FILE_WATCHER: 1
+
+jobs:
+  mutation-testing:
+    name: Mutation testing
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # The projects target net10.0, and 10.0.x is also what `dotnet test` needs for the
+      # Microsoft.Testing.Platform runner the suite opts into in global.json.
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore LSCore.sln
+
+      - name: Run the mutants
+        run: >
+          python3 tests/mutation/run-mutation-tests.py
+          --break-at "$MINIMUM_MUTATION_SCORE"
+          ${{ inputs.unit && format('--unit {0}', inputs.unit) || '' }}
+          | tee mutation-report.txt
+
+      - name: Publish the summary
+        if: always()
+        run: |
+          {
+            echo '### Mutation testing'
+            echo
+            echo '```'
+            cat mutation-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report
+          path: mutation-report.txt
+          if-no-files-found: warn
+
+  # Advisory. Stryker.NET is the tool this repository would rather use, and stryker-config.json is
+  # kept in step with tests/mutation/mutants.json so that switching over is a one-line change. It
+  # cannot drive this suite yet: it runs tests through VSTest and does not support
+  # Microsoft.Testing.Platform (stryker-mutator/stryker-net#3094). This job exists so that the day
+  # upstream support lands, the run turns green here instead of being rediscovered from scratch.
+  # See tests/README.md for what was measured.
+  stryker:
+    name: Stryker.NET (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install Stryker.NET
+        run: dotnet tool install --global dotnet-stryker --version 4.16.0
+
+      # STRYKER_RUN puts the VSTest adapter alongside the xUnit v3 runner for this build only; see
+      # tests/Directory.Build.props. MSBuild reads it straight out of the environment.
+      - name: Run Stryker
+        env:
+          STRYKER_RUN: true
+        run: dotnet-stryker

@@ -1,0 +1,9 @@
+﻿namespace LSCore.Auth.Permission.Domain
+{
+    public class LSCoreAuthPermissionManager<TAuthEntityIdentifier, TPermission> : LSCore.Auth.Permission.Contracts.ILSCoreAuthPermissionManager<TAuthEntityIdentifier, TPermission>
+        where TPermission : System.Enum
+    {
+        public LSCoreAuthPermissionManager(LSCore.Auth.Permission.Contracts.ILSCoreAuthPermissionIdentityEntityRepository<TAuthEntityIdentifier, TPermission> userRepository) { }
+        public bool HasPermission(TAuthEntityIdentifier identifier, bool requireAll, params TPermission[] permissions) { }
+    }
+}

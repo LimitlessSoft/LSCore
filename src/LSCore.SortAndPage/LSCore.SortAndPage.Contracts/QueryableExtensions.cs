@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using LSCore.Exceptions;
 
 namespace LSCore.SortAndPage.Contracts;
 
@@ -23,15 +24,23 @@ public static class QueryableExtensions
 		return source;
 	}
 
+	/// <exception cref="LSCoreBadRequestException">
+	/// Thrown if the request carries a page size or current page that cannot be paged with; see
+	/// <see cref="LSCoreSortableAndPageableRequest{TSortColumn}.Validate"/>.
+	/// </exception>
 	public static IQueryable<T> SortAndPageQuery<T, TSortColumn>(
 		this IQueryable<T> source,
 		LSCoreSortableAndPageableRequest<TSortColumn> request,
 		Dictionary<TSortColumn, LSCoreSortRule<T>> sortRules
 	)
 		where TSortColumn : struct
-		where T : class =>
-		source
+		where T : class
+	{
+		request.Validate();
+
+		return source
 			.SortQuery(request, sortRules)
 			.Skip((request.CurrentPage - 1) * request.PageSize)
 			.Take(request.PageSize);
+	}
 }

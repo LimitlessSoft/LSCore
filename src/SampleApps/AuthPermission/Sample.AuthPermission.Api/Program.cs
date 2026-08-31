@@ -15,7 +15,7 @@ builder.AddLSCoreAuthUserPass<string, AuthManager, UserRepository>(
 	{
 		SecurityKey = "s21rv211r1dcd21e2v1vre1d1vd21vd12evd212dv1",
 		Issuer = "Sample.AuthRole.Api",
-		Audience = "Sample.AuthRole.Api"
+		Audience = "Sample.AuthRole.Api",
 	}
 );
 builder.AddLSCoreAuthPermission<string, UserPermission, UserRepository>();
@@ -25,3 +25,6 @@ app.UseLSCoreAuthUserPass<string>();
 app.UseLSCoreAuthPermission<string, UserPermission>();
 app.MapControllers();
 app.Run();
+
+// Exists so the integration tests can reference this app's entry point.
+public partial class Program { }

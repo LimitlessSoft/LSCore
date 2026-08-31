@@ -25,7 +25,7 @@ public class ProductRepository : IProductRepository
 									.ToCharArray()[Random.Shared.Next(0, 26)]
 									.ToString()
 							)
-					)
+					),
 				}
 			);
 	}

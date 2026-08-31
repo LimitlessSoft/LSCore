@@ -11,7 +11,7 @@ builder.AddLSCoreAuthKey(
 	new LSCoreAuthKeyConfiguration
 	{
 		ValidKeys = ["ThisIsFirstValidKey", "ThisIsSecondValidKey"],
-		BreakOnFailedAuth = false
+		BreakOnFailedAuth = false,
 	}
 );
 builder.AddLSCoreAuthUserPass<string, AuthManager, UserRepository>(
@@ -28,3 +28,6 @@ app.MapControllers();
 app.UseLSCoreAuthKey();
 app.UseLSCoreAuthUserPass<string>();
 app.Run();
+
+// Exists so the integration tests can reference this app's entry point.
+public partial class Program { }

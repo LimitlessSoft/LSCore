@@ -1,0 +1,105 @@
+{
+  "_comment": [
+    "The mutant catalogue for LSCore's pure-logic units, in the operator families a mutation",
+    "tester generates: conditional boundary, equality flip, logical operator swap, negation,",
+    "boolean literal, and statement replacement.",
+    "",
+    "Each entry names a file, the exact source text to replace and what to replace it with, and",
+    "the test projects that are supposed to notice. 'find' must appear exactly once in the file;",
+    "run-mutation-tests.py fails loudly if it does not, so a refactor that moves the code cannot",
+    "silently turn a mutant into a no-op."
+  ],
+  "mutants": [
+    {
+      "unit": "LSCoreAuthPermissionManager.HasPermission",
+      "file": "src/LSCore.Auth/LSCore.Auth.Permission.Domain/LSCoreAuthPermissionManager.cs",
+      "tests": ["tests/LSCore.Auth.Permission.Tests", "tests/LSCore.PropertyTests"],
+      "cases": [
+        { "id": "perm-empty-check-dropped", "find": "if (permissions == null || permissions.Length == 0)", "replace": "if (permissions == null)" },
+        { "id": "perm-null-check-dropped", "find": "if (permissions == null || permissions.Length == 0)", "replace": "if (permissions.Length == 0)" },
+        { "id": "perm-empty-request-allowed", "find": "if (permissions == null || permissions.Length == 0)\n\t\t\treturn false;", "replace": "if (permissions == null || permissions.Length == 0)\n\t\t\treturn true;" },
+        { "id": "perm-unknown-entity-allowed", "find": "if (user == null)\n\t\t\treturn false;", "replace": "if (user != null)\n\t\t\treturn false;" },
+        { "id": "perm-contains-negated", "find": "var hasPermission = user.Permissions.Contains(permission);", "replace": "var hasPermission = !user.Permissions.Contains(permission);" },
+        { "id": "perm-any-guard-negated", "find": "case false when hasPermission:", "replace": "case false when !hasPermission:" },
+        { "id": "perm-all-guard-negated", "find": "case true when !hasPermission:", "replace": "case true when hasPermission:" },
+        { "id": "perm-fallthrough-inverted", "find": "\t\treturn requireAll;", "replace": "\t\treturn !requireAll;" }
+      ]
+    },
+    {
+      "unit": "LSCoreAuthRoleManager.IsInRole",
+      "file": "src/LSCore.Auth/LSCore.Auth.Role.Domain/LSCoreAuthRoleManager.cs",
+      "tests": ["tests/LSCore.Auth.Role.Tests", "tests/LSCore.PropertyTests"],
+      "cases": [
+        { "id": "role-empty-check-dropped", "find": "if (role == null || role.Length == 0)", "replace": "if (role == null)" },
+        { "id": "role-null-check-dropped", "find": "if (role == null || role.Length == 0)", "replace": "if (role.Length == 0)" },
+        { "id": "role-empty-request-allowed", "find": "if (role == null || role.Length == 0)\n\t\t\treturn false;", "replace": "if (role == null || role.Length == 0)\n\t\t\treturn true;" },
+        { "id": "role-conjunction-to-disjunction", "find": "return user != null && role.Contains(user.Role);", "replace": "return user != null || role.Contains(user.Role);" },
+        { "id": "role-containment-negated", "find": "return user != null && role.Contains(user.Role);", "replace": "return user != null && !role.Contains(user.Role);" },
+        { "id": "role-unknown-entity-allowed", "find": "return user != null && role.Contains(user.Role);", "replace": "return user == null || role.Contains(user.Role);" }
+      ]
+    },
+    {
+      "unit": "LSCorePaginationData.TotalPages",
+      "file": "src/LSCore.SortAndPage/LSCore.SortAndPage.Contracts/LSCorePaginationData.cs",
+      "tests": ["tests/LSCore.SortAndPage.Tests", "tests/LSCore.PropertyTests"],
+      "cases": [
+        { "id": "pages-page-size-boundary", "find": "PageSize <= 0 || TotalCount <= 0", "replace": "PageSize < 0 || TotalCount <= 0" },
+        { "id": "pages-total-count-boundary", "find": "PageSize <= 0 || TotalCount <= 0", "replace": "PageSize <= 0 || TotalCount < 0", "equivalent": "Differs only at TotalCount == 0, where the arithmetic the mutant falls through to also yields 0 (0 / PageSize + 0). No input can tell the two apart." },
+        { "id": "pages-guard-disjunction-to-conjunction", "find": "PageSize <= 0 || TotalCount <= 0", "replace": "PageSize <= 0 && TotalCount <= 0" },
+        { "id": "pages-partial-page-dropped", "find": "TotalCount / PageSize + (TotalCount % PageSize == 0 ? 0 : 1)", "replace": "TotalCount / PageSize + (TotalCount % PageSize == 0 ? 0 : 0)" },
+        { "id": "pages-partial-page-always-added", "find": "TotalCount / PageSize + (TotalCount % PageSize == 0 ? 0 : 1)", "replace": "TotalCount / PageSize + (TotalCount % PageSize == 0 ? 1 : 1)" },
+        { "id": "pages-remainder-equality-flipped", "find": "TotalCount % PageSize == 0 ? 0 : 1", "replace": "TotalCount % PageSize != 0 ? 0 : 1" },
+        { "id": "pages-arithmetic-inverted", "find": "TotalCount / PageSize + (TotalCount % PageSize == 0 ? 0 : 1)", "replace": "TotalCount / PageSize - (TotalCount % PageSize == 0 ? 0 : 1)" }
+      ]
+    },
+    {
+      "unit": "LSCoreApiClient.HandleStatusCode",
+      "file": "src/LSCore.ApiClient/LSCore.ApiClient.Rest/LSCoreApiClient.cs",
+      "tests": ["tests/LSCore.ApiClient.Rest.Tests"],
+      "cases": [
+        { "id": "status-null-guard-inverted", "find": "if (response == null)", "replace": "if (response != null)" },
+        { "id": "status-success-guard-inverted", "find": "if (response.IsSuccessStatusCode)", "replace": "if (!response.IsSuccessStatusCode)" },
+        { "id": "status-unauthorized-unhandled", "find": "case HttpStatusCode.Unauthorized:", "replace": "case HttpStatusCode.PaymentRequired:" },
+        { "id": "status-notfound-unhandled", "find": "case HttpStatusCode.NotFound:", "replace": "case HttpStatusCode.Gone:" },
+        { "id": "status-forbidden-mapped-to-notfound", "find": "\t\t\tcase HttpStatusCode.Forbidden:\n\t\t\t\tthrow new LSCoreForbiddenException();", "replace": "\t\t\tcase HttpStatusCode.Forbidden:\n\t\t\t\tthrow new LSCoreNotFoundException();" },
+        { "id": "status-badrequest-mapped-to-internal", "find": "throw new LSCoreBadRequestException(\"Microservice API returned bad request.\");", "replace": "throw new LSCoreInternalException(\"Microservice API returned bad request.\");" }
+      ]
+    },
+    {
+      "unit": "LSCoreExceptionsHandleMiddleware exception-to-status-code switch",
+      "file": "src/LSCore.Exceptions/LSCore.Exceptions.DependencyInjection/LSCoreExceptionsHandleMiddleware.cs",
+      "tests": ["tests/LSCore.Exceptions.Tests", "tests/LSCore.IntegrationTests"],
+      "cases": [
+        { "id": "exceptions-forbidden-becomes-notfound", "find": "await WriteResponseAsync(context, HttpStatusCode.Forbidden, exception.Message);", "replace": "await WriteResponseAsync(context, HttpStatusCode.NotFound, exception.Message);" },
+        { "id": "exceptions-badrequest-becomes-conflict", "find": "await WriteResponseAsync(context, HttpStatusCode.BadRequest, exception.Message);", "replace": "await WriteResponseAsync(context, HttpStatusCode.Conflict, exception.Message);" },
+        { "id": "exceptions-unauthenticated-becomes-forbidden", "find": "await WriteResponseAsync(context, HttpStatusCode.Unauthorized, exception.Message);", "replace": "await WriteResponseAsync(context, HttpStatusCode.Forbidden, exception.Message);" },
+        { "id": "exceptions-internal-becomes-badrequest", "find": "context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;", "replace": "context.Response.StatusCode = (int)HttpStatusCode.BadRequest;" },
+        { "id": "exceptions-response-started-guard-inverted", "find": "if (context.Response.HasStarted)", "replace": "if (!context.Response.HasStarted)" },
+        { "id": "exceptions-client-abort-guard-widened", "find": "exception is OperationCanceledException\n\t\t\t&& context.RequestAborted.IsCancellationRequested", "replace": "exception is OperationCanceledException\n\t\t\t|| context.RequestAborted.IsCancellationRequested" },
+        { "id": "exceptions-unwrap-skipped", "find": "\t\texception = Unwrap(exception);", "replace": "\t\texception = exception;" },
+        { "id": "exceptions-single-inner-boundary", "find": "case AggregateException { InnerExceptions.Count: 1 } aggregate:", "replace": "case AggregateException { InnerExceptions.Count: 2 } aggregate:" },
+        { "id": "exceptions-empty-message-still-written", "find": "if (string.IsNullOrEmpty(message))\n\t\t\treturn;", "replace": "if (!string.IsNullOrEmpty(message))\n\t\t\treturn;" },
+        { "id": "exceptions-json-length-boundary", "find": "if (trimmed.Length < 2)", "replace": "if (trimmed.Length < 1)", "equivalent": "Differs only at length 1, where the bracket check the mutant falls through to rejects every single character anyway -- one character cannot be both an opening and a closing bracket. No input can tell the two apart." }
+      ]
+    },
+    {
+      "unit": "DI convention scanners",
+      "file": "src/LSCore.DependencyInjection/HostApplicationBuilderExtensions.cs",
+      "tests": ["tests/LSCore.DependencyInjection.Tests", "tests/LSCore.Mapper.Tests", "tests/LSCore.Validation.Tests"],
+      "cases": [
+        { "id": "scan-default-abstract-guard-dropped", "find": "\t\tif (type is not { IsClass: true } || type.IsAbstract || type.IsGenericType)\n\t\t\treturn;\n\n\t\tvar @interface = type.GetInterfaces().FirstOrDefault(x => x.Name == $\"I{type.Name}\");", "replace": "\t\tif (type is not { IsClass: true } || type.IsGenericType)\n\t\t\treturn;\n\n\t\tvar @interface = type.GetInterfaces().FirstOrDefault(x => x.Name == $\"I{type.Name}\");" },
+        { "id": "scan-default-generic-guard-dropped", "find": "\t\tif (type is not { IsClass: true } || type.IsAbstract || type.IsGenericType)\n\t\t\treturn;\n\n\t\tvar @interface = type.GetInterfaces().FirstOrDefault(x => x.Name == $\"I{type.Name}\");", "replace": "\t\tif (type is not { IsClass: true } || type.IsAbstract)\n\t\t\treturn;\n\n\t\tvar @interface = type.GetInterfaces().FirstOrDefault(x => x.Name == $\"I{type.Name}\");" },
+        { "id": "scan-default-name-match-loosened", "find": "x.Name == $\"I{type.Name}\"", "replace": "x.Name.Contains($\"I{type.Name}\")" },
+        { "id": "scan-default-lifetime-changed", "find": "builder.Services.AddTransient(@interface, type);", "replace": "builder.Services.AddSingleton(@interface, type);" },
+        { "id": "scan-mapper-abstract-guard-dropped", "find": "\t\tif (type is not { IsClass: true } || type.IsAbstract || type.IsGenericType)\n\t\t\treturn;\n\n\t\tvar @interface = type.GetInterfaces().FirstOrDefault(x => x.Name.Contains(\"ILSCoreMapper\"));", "replace": "\t\tif (type is not { IsClass: true } || type.IsGenericType)\n\t\t\treturn;\n\n\t\tvar @interface = type.GetInterfaces().FirstOrDefault(x => x.Name.Contains(\"ILSCoreMapper\"));" },
+        { "id": "scan-mapper-lifetime-changed", "find": "\t\tvar @interface = type.GetInterfaces().FirstOrDefault(x => x.Name.Contains(\"ILSCoreMapper\"));\n\t\tif (@interface == null)\n\t\t\treturn;\n\n\t\tbuilder.Services.AddSingleton(@interface, type);", "replace": "\t\tvar @interface = type.GetInterfaces().FirstOrDefault(x => x.Name.Contains(\"ILSCoreMapper\"));\n\t\tif (@interface == null)\n\t\t\treturn;\n\n\t\tbuilder.Services.AddTransient(@interface, type);" },
+        { "id": "scan-validator-inheritance-walk-stops-at-one-level", "find": "\t\tvar baseType = type.BaseType;\n\t\twhile (baseType != null)", "replace": "\t\tvar baseType = type.BaseType;\n\t\tif (baseType != null)" },
+        { "id": "scan-validator-lifetime-changed", "find": "\t\t\t\tbuilder.Services.AddSingleton(baseType, type);", "replace": "\t\t\t\tbuilder.Services.AddTransient(baseType, type);" },
+        { "id": "scan-validator-registers-the-concrete-type", "find": "\t\t\t\tbuilder.Services.AddSingleton(baseType, type);", "replace": "\t\t\t\tbuilder.Services.AddSingleton(type, type);" },
+        { "id": "scan-options-mapper-flag-inverted", "find": "\t\t\tif (Constants.IncludeLSCoreMappers)", "replace": "\t\t\tif (!Constants.IncludeLSCoreMappers)" },
+        { "id": "scan-options-validator-flag-inverted", "find": "\t\t\tif (Constants.IncludeLSCoreValidators)", "replace": "\t\t\tif (!Constants.IncludeLSCoreValidators)" },
+        { "id": "scan-assemblies-not-deduplicated", "find": ".Configuration.AssembliesToBeScanned.Distinct()", "replace": ".Configuration.AssembliesToBeScanned" }
+      ]
+    }
+  ]
+}

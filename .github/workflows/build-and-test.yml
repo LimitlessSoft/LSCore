@@ -1,0 +1,167 @@
+name: Build and test
+
+# Until this existed, nothing built a pull request: the only workflow published 28 NuGet
+# packages on a push to main, so a compile error on an advance branch was first discovered
+# while packages were being pushed to nuget.org.
+on:
+  pull_request:
+    branches: [ main, 'advance/**' ]
+  push:
+    branches: [ main, 'advance/**' ]
+
+concurrency:
+  group: build-and-test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Floors the suite must not drop below, measured over the 25 shipped LSCore assemblies only --
+  # test projects, LSCore.TestKit and third-party code are filtered out, or the numbers describe
+  # someone else's code. The suite currently sits at 100% line and 98.6% branch, so these leave a
+  # little headroom rather than tracking the achieved figure exactly.
+  MINIMUM_LINE_COVERAGE: 95
+  MINIMUM_BRANCH_COVERAGE: 90
+
+  # Every host a test builds watches appsettings.json for changes, and Linux caps inotify
+  # instances per user. See tests/TestHostSettings.cs -- this is the same switch, set here as
+  # well so it holds for anything that starts a host outside a test assembly.
+  DOTNET_hostBuilder__reloadConfigOnChange: false
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The projects target net10.0, and 10.0.x is also what `dotnet test` needs for the
+      # Microsoft.Testing.Platform runner the suite opts into in global.json.
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore LSCore.sln
+
+      - name: Build
+        run: dotnet build LSCore.sln -c Release --no-restore
+
+      # coverlet does not run under Microsoft.Testing.Platform, so coverage is collected by
+      # wrapping the test run instead of by a collector inside it.
+      - name: Install coverage tools
+        run: |
+          dotnet tool install --global dotnet-coverage
+          dotnet tool install --global dotnet-reportgenerator-globaltool
+
+      - name: Test
+        run: >
+          dotnet-coverage collect
+          --output-format cobertura
+          --output coverage.cobertura.xml
+          -- dotnet test LSCore.sln -c Release --no-build
+
+      # The filters keep the report to the assemblies LSCore actually ships. Without them the
+      # headline number is dominated by test projects and the dependencies they drag in.
+      - name: Build coverage report
+        if: always()
+        run: >
+          reportgenerator
+          -reports:coverage.cobertura.xml
+          -targetdir:coverage-report
+          "-reporttypes:Html;MarkdownSummaryGithub;TextSummary"
+          "-assemblyfilters:+LSCore*;-LSCore*.Tests;-LSCore.TestKit;-LSCore.IntegrationTests;-LSCore.PropertyTests;-LSCore.Benchmarks"
+
+      - name: Publish coverage summary
+        if: always()
+        run: cat coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enforce coverage floors
+        run: |
+          line=$(sed -n 's/.*Line coverage: \([0-9.]*\)%.*/\1/p' coverage-report/Summary.txt | head -1)
+          branch=$(sed -n 's/.*Branch coverage: \([0-9.]*\)%.*/\1/p' coverage-report/Summary.txt | head -1)
+          if [ -z "$line" ] || [ -z "$branch" ]; then
+            echo "Could not read coverage from the report." >&2
+            exit 1
+          fi
+          echo "Line coverage:   $line% (floor: ${MINIMUM_LINE_COVERAGE}%)"
+          echo "Branch coverage: $branch% (floor: ${MINIMUM_BRANCH_COVERAGE}%)"
+          awk -v l="$line" -v lf="$MINIMUM_LINE_COVERAGE" -v b="$branch" -v bf="$MINIMUM_BRANCH_COVERAGE" '
+            BEGIN {
+              failed = 0
+              if (l + 0 < lf + 0) { print "Line coverage is below the floor."; failed = 1 }
+              if (b + 0 < bf + 0) { print "Branch coverage is below the floor."; failed = 1 }
+              exit failed
+            }'
+
+      - name: Upload test results and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-and-coverage
+          path: |
+            coverage.cobertura.xml
+            coverage-report/**
+          if-no-files-found: warn
+
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # Pinned: CSharpier's formatting changes between versions, so an unpinned tool would
+      # start failing this job on a release that has nothing to do with the pull request.
+      - name: Install CSharpier
+        run: dotnet tool install --global csharpier --version 1.3.0
+
+      # .csharpierignore keeps project and config files out of this, because the version bumper
+      # rewrites every csproj with its own formatting on each release.
+      - name: Check formatting
+        run: csharpier check .
+
+  vulnerable-packages:
+    name: Vulnerable packages
+    runs-on: ubuntu-latest
+    # Advisory only: a new advisory against a transitive dependency should be visible without
+    # blocking an unrelated pull request. This is the check that surfaced the eight high-severity
+    # advisories the legacy Microsoft.AspNetCore.Authentication 2.3.0 dragged in; that pin is gone
+    # as of 10.0.0 and the scan is clean, so anything it reports now is genuinely new.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore LSCore.sln
+
+      - name: List vulnerable packages
+        run: |
+          dotnet list LSCore.sln package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then
+            {
+              echo "### Vulnerable packages"
+              echo
+              echo '```'
+              cat vulnerable.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            # A warning rather than a failure: a check that is permanently red because of a
+            # known advisory teaches people to ignore checks. The finding is in the job summary
+            # and in the annotations, where it stays visible without blocking a pull request
+            # that has nothing to do with it.
+            echo "::warning::Vulnerable packages found -- see the job summary."
+          else
+            echo "No vulnerable packages found." >> "$GITHUB_STEP_SUMMARY"
+          fi

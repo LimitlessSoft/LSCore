@@ -1,0 +1,7 @@
+﻿namespace LSCore.Logging
+{
+    public static class Extensions
+    {
+        public static Microsoft.Extensions.Logging.ILoggingBuilder AddLSCoreLogging(this Microsoft.AspNetCore.Builder.WebApplicationBuilder builder) { }
+    }
+}

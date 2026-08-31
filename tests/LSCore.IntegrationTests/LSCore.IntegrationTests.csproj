@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<ItemGroup>
+		<ProjectReference Include="..\LSCore.TestKit\LSCore.TestKit.csproj" />
+	</ItemGroup>
+
+	<!--
+    The sample apps are hosted with WebApplicationFactory, which needs the entry point type of the
+    app it hosts. Every one of them declares `public partial class Program` in the global
+    namespace, so each reference gets an alias; without one, `Program` is ambiguous across every
+    one of them. Only SampleApps.cs names the aliases; every other file goes through the factories
+    it declares.
+  -->
+	<ItemGroup>
+		<ProjectReference
+			Include="..\..\src\SampleApps\AuthPassword\Sample.AuthUserPass.Api\Sample.AuthUserPass.Api.csproj"
+			Aliases="AuthUserPassApp" />
+		<ProjectReference
+			Include="..\..\src\SampleApps\AuthRole\Sample.AuthRole.Api\Sample.AuthRole.Api.csproj"
+			Aliases="AuthRoleApp" />
+		<ProjectReference
+			Include="..\..\src\SampleApps\AuthPermission\Sample.AuthPermission.Api\Sample.AuthPermission.Api.csproj"
+			Aliases="AuthPermissionApp" />
+		<ProjectReference
+			Include="..\..\src\SampleApps\AuthKey\Sample.AuthKey.Api\Sample.AuthKey.Api.csproj"
+			Aliases="AuthKeyApp" />
+		<ProjectReference
+			Include="..\..\src\SampleApps\AuthKey\Sample.AuthKeyProvider.Api\Sample.AuthKeyProvider.Api.csproj"
+			Aliases="AuthKeyProviderApp" />
+		<ProjectReference
+			Include="..\..\src\SampleApps\AuthCombined\Sample.AuthCombined.Api\Sample.AuthCombined.Api.csproj"
+			Aliases="AuthCombinedApp" />
+		<ProjectReference
+			Include="..\..\src\SampleApps\Validation\Sample.Validation.Api\Sample.Validation.Api.csproj"
+			Aliases="ValidationApp" />
+		<ProjectReference
+			Include="..\..\src\SampleApps\Sample.ValidationWithRepository.Api\Sample.ValidationWithRepository.Api.csproj"
+			Aliases="ValidationWithRepositoryApp" />
+		<ProjectReference
+			Include="..\..\src\SampleApps\Mapper\Sample.Mapper.Api\Sample.Mapper.Api.csproj"
+			Aliases="MapperApp" />
+		<ProjectReference
+			Include="..\..\src\SampleApps\SortAndPage\Sample.SortAndPage.Api\Sample.SortAndPage.Api.csproj"
+			Aliases="SortAndPageApp" />
+		<ProjectReference
+			Include="..\..\src\SampleApps\ApiClient\Sample.ApiClient.Api\Sample.ApiClient.Api.csproj"
+			Aliases="ApiClientApp" />
+		<ProjectReference
+			Include="..\..\src\SampleApps\ApiClient\Sample.ApiClient.Backend.Api\Sample.ApiClient.Backend.Api.csproj"
+			Aliases="ApiClientBackendApp" />
+	</ItemGroup>
+</Project>

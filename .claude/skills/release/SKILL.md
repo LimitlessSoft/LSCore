@@ -12,6 +12,7 @@ All 28 published packages share one synchronized version number. A release is
 
 1. Work lands on `advance/X.Y.Z` (branch named for the version it will release).
 2. `tools/version-upgrade` rewrites `<Version>` in **every** `src/LSCore*` csproj and commits.
+   Like every other change to an advance branch, that commit reaches it through a pull request.
 3. That branch is PR'd into `main` and merged.
 4. **Any push to `main` triggers `.github/workflows/pack-and-publish-nuget.yml`**, which runs 28
    independent `dotnet pack` + `dotnet nuget push --skip-duplicate` jobs against nuget.org.
@@ -25,27 +26,48 @@ release silently publishes nothing new.** Always confirm the bump commit is in t
 
 ## Preflight
 
-Run from the repo root, on the advance branch:
+Run from the repo root. The version comes from the advance branch name, so pass it when the
+checkout is not already on that branch:
 
 ```bash
-bash .claude/skills/release/scripts/preflight.sh
+bash .claude/skills/release/scripts/preflight.sh advance/X.Y.Z
 ```
 
-It verifies: clean tree, on an `advance/*` branch, solution builds, the config version matches the
-branch name, and that packable projects and workflow jobs are still 1:1. Fix anything it reports
-before bumping.
+It **starts by moving the checkout onto that advance branch and fast-forwarding it to
+`origin`**, then runs every check against that latest commit — checking a stale local copy
+would pass on code the release does not contain. The switch happens only from a clean tree, so
+a dirty working tree fails immediately, before anything else runs.
+
+Then it verifies: solution builds, the config version matches the branch name, and that packable
+projects and workflow jobs are still 1:1. Fix anything it reports before bumping.
+
+It stops rather than guessing if the advance branch is checked out in another worktree (run
+preflight from there instead), or if the branch has local commits that are not on `origin`.
+
+Because it leaves the checkout on the advance branch, the bump worktree created in step 1 is cut
+from the right base automatically.
 
 ## Steps
 
 ### 1. Bump the version
+
+`advance/*` is protected: changes must arrive through a pull request with `Build and test` and
+`Format` green, and nobody can bypass that. So the bump is committed on its own branch and PR'd in,
+the same as any other change.
+
+```bash
+sh .claude/skills/worktree/scripts/new-worktree.sh feature/version-bump-X.Y.Z
+cd ../lscore-version-bump-X.Y.Z
+```
 
 The bumper stages the **entire repo** (`version-upgrade.sh` runs `git add ../../.`), so the working
 tree must be clean first or unrelated files ride along in the version commit.
 
 ```bash
 cd tools/version-upgrade
-node version-upgrade.js                 # patch:  9.1.4 -> 9.1.5
-node version-upgrade.js --upgrade-minor # minor:  9.1.4 -> 9.2.0
+node version-upgrade.js                 # patch:  10.0.0 -> 10.0.1
+node version-upgrade.js --upgrade-minor # minor:  10.0.0 -> 10.1.0
+node version-upgrade.js --upgrade-major # major:  10.0.0 -> 11.0.0
 ```
 
 Must be run from inside `tools/version-upgrade` — it resolves paths relative to the cwd. It reads
@@ -56,7 +78,8 @@ It writes csprojs via `fast-xml-parser` with 2-space indentation. That is the es
 these files, so a bump produces exactly one changed line per csproj. Do not "fix" that indentation
 to satisfy CSharpier — it will be rewritten on the next bump.
 
-**There is no major-version support.** See [Major versions](#major-versions) below.
+A major bump is never a routine one — it retargets the whole solution. See
+[Major versions](#major-versions) below before running it.
 
 Verify before pushing:
 
@@ -65,14 +88,24 @@ git show --stat HEAD | head -5                       # only csprojs + the config
 grep -c "<Version>X.Y.Z</Version>" $(git ls-files 'src/**/*.csproj') | grep -c ':1$'
 ```
 
+Then land it on the advance branch:
+
+```bash
+git push -u origin feature/version-bump-X.Y.Z
+gh pr create --base advance/X.Y.Z --head feature/version-bump-X.Y.Z --title "Version upgrade to X.Y.Z"
+```
+
+Merge it once the checks are green. Nothing publishes yet — this PR targets the advance branch.
+
 ### 2. Merge to main
 
 ```bash
-git push origin advance/X.Y.Z
+git checkout advance/X.Y.Z && git pull
 gh pr create --base main --head advance/X.Y.Z --title "Release X.Y.Z"
 ```
 
-Merging the PR is what publishes. Confirm the bump commit is in the PR before merging.
+Merging *this* PR is what publishes. Confirm the bump commit is in it before merging — the
+protection on `advance/*` does not extend to `main`, which takes the release merge directly.
 
 ### 3. Watch the publish
 
@@ -113,16 +146,24 @@ next one from it.
 
 ## Major versions
 
-`version-upgrade.js` only computes patch and minor bumps; there is no `--upgrade-major`. The major
-number tracks the targeted .NET version (`9.x.x` -> `net9.0`), so a major bump normally also means
-retargeting `<TargetFramework>` across all projects and updating the `Microsoft.*` package versions
-and the workflow's `dotnet-version`. Do not treat it as a routine bump — confirm the intended scope
-first, then either:
+`node version-upgrade.js --upgrade-major` bumps `X.Y.Z` to `X+1.0.0`, rewriting the csprojs and
+committing exactly like a patch or minor bump. Never hand-edit `version-upgrade.config` to fake a
+major (e.g. setting `9.9.9` so a minor bump yields `10.0.0`) — that corrupts the recorded history,
+and hand-editing 29 csprojs instead silently publishes at the wrong version if one is missed.
 
-- hand-edit `version-upgrade.config` to the version *preceding* the target (e.g. `9.9.9` so a minor
-  bump yields `10.0.0`) — a hack, and it corrupts the recorded history; or
-- set `currentVersion` directly to the target and hand-edit the csprojs; or
-- add proper `--upgrade-major` support to the script (preferred if majors will recur).
+What makes a major different is everything *around* the bump. The major number tracks the targeted
+.NET version (`10.x.x` -> `net10.0`), so releasing one also means:
+
+- retargeting `<TargetFramework>` in every csproj under `src/` and in `tests/Directory.Build.props`;
+- moving the `Microsoft.*` packages onto the matching wave, and refreshing third-party ones;
+- bumping `dotnet-version` in `.github/workflows/pack-and-publish-nuget.yml` and
+  `build-and-test.yml`, and the base images in the sample app Dockerfiles;
+- re-approving `tests/LSCore.Architecture.Tests/ApprovedApi/*.verified.txt` if the framework or a
+  dependency changed the public surface;
+- calling out the consumer-visible breaks in the release notes.
+
+Land all of that first, as ordinary PRs into the advance branch. The bump itself is the last such
+PR, against a clean tree.
 
 ## Hotfixes
 

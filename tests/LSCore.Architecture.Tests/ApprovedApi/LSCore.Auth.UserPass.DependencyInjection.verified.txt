@@ -1,0 +1,15 @@
+﻿namespace LSCore.Auth.UserPass.DependencyInjection
+{
+    public static class Extensions
+    {
+        public static void AddLSCoreAuthUserPass<TEntityIdentifier, TAuthPasswordManager, TLSCoreIdentityRepository>(this Microsoft.AspNetCore.Builder.WebApplicationBuilder builder, LSCore.Auth.UserPass.Contracts.LSCoreAuthUserPassConfiguration configuration)
+            where TAuthPasswordManager :  class, LSCore.Auth.UserPass.Contracts.ILSCoreAuthUserPassManager<TEntityIdentifier>
+            where TLSCoreIdentityRepository :  class, LSCore.Auth.UserPass.Contracts.ILSCoreAuthUserPassIdentityEntityRepository<TEntityIdentifier> { }
+        public static void UseLSCoreAuthUserPass<TEntityIdentifier>(this Microsoft.AspNetCore.Builder.WebApplication app) { }
+    }
+    public class LSCoreAuthUserPassMiddleware<TAuthEntityIdentifier>
+    {
+        public LSCoreAuthUserPassMiddleware(Microsoft.AspNetCore.Http.RequestDelegate next, LSCore.Auth.UserPass.Contracts.LSCoreAuthUserPassConfiguration configuration) { }
+        public System.Threading.Tasks.Task Invoke(Microsoft.AspNetCore.Http.HttpContext context) { }
+    }
+}

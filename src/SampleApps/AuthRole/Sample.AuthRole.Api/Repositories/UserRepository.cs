@@ -20,7 +20,7 @@ public class UserRepository
 			{
 				Id = 1,
 				Password = LSCoreAuthUserPassHelpers.HashPassword("SomePassword"),
-				Username = "FirstUser"
+				Username = "FirstUser",
 			}
 		);
 		_users.Add(
@@ -29,7 +29,7 @@ public class UserRepository
 				Id = 2,
 				Role = UserRole.Administrator,
 				Password = LSCoreAuthUserPassHelpers.HashPassword("SomePassword"),
-				Username = "SecondUser"
+				Username = "SecondUser",
 			}
 		);
 		_users.Add(
@@ -37,7 +37,7 @@ public class UserRepository
 			{
 				Id = 3,
 				Password = LSCoreAuthUserPassHelpers.HashPassword("SomePassword"),
-				Username = "ThirdUser"
+				Username = "ThirdUser",
 			}
 		);
 	}
@@ -46,7 +46,7 @@ public class UserRepository
 		string identifier
 	) => _users.FirstOrDefault(x => x.Identifier == identifier);
 
-	public void SetRefreshToken(string entityIdentifier, string refreshToken)
+	public void SetRefreshToken(string entityIdentifier, string? refreshToken)
 	{
 		var user = _users.FirstOrDefault(x => x.Identifier == entityIdentifier);
 		if (user == null)

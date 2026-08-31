@@ -1,0 +1,44 @@
+﻿namespace LSCore.Repository
+{
+    public abstract class LSCoreDbContext<TContext> : Microsoft.EntityFrameworkCore.DbContext, LSCore.Repository.Contracts.ILSCoreDbContext
+        where TContext : Microsoft.EntityFrameworkCore.DbContext
+    {
+        protected LSCoreDbContext(Microsoft.EntityFrameworkCore.DbContextOptions<TContext> options) { }
+    }
+    public abstract class LSCoreEntityMap<TEntity> : LSCore.Repository.Contracts.ILSCoreEntityMap<TEntity>
+        where TEntity :  class, LSCore.Repository.Contracts.ILSCoreEntity
+    {
+        protected LSCoreEntityMap() { }
+        protected LSCoreEntityMap(bool suppressDefaultMapping) { }
+        public abstract System.Action<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity>> Mapper { get; }
+        public Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> Map(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> entityTypeBuilder) { }
+    }
+    public static class LSCoreExtensions
+    {
+        public static Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> AddMap<TEntity>(this Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> entityTypeBuilder, LSCore.Repository.Contracts.ILSCoreEntityMap<TEntity> map)
+            where TEntity :  class { }
+    }
+    public class LSCoreRepositoryBase<TEntity> : LSCore.Repository.Contracts.ILSCoreRepositoryBase<TEntity>
+        where TEntity : LSCore.Repository.Contracts.LSCoreEntity
+    {
+        public LSCoreRepositoryBase(LSCore.Repository.Contracts.ILSCoreDbContext dbContext, LSCore.Repository.Contracts.ILSCoreCurrentUserProvider? currentUserProvider = null, System.TimeProvider? timeProvider = null) { }
+        protected virtual long? CurrentUserId { get; }
+        protected virtual System.DateTime UtcNow { get; }
+        public virtual TEntity Get(long id) { }
+        public virtual System.Linq.IQueryable<TEntity> GetMultiple() { }
+        public virtual TEntity? GetOrDefault(long id) { }
+        public virtual void HardDelete(System.Collections.Generic.IEnumerable<TEntity> entities) { }
+        public virtual void HardDelete(System.Collections.Generic.IEnumerable<long> ids) { }
+        public virtual void HardDelete(TEntity entity) { }
+        public virtual void HardDelete(long id) { }
+        public virtual void Insert(System.Collections.Generic.IEnumerable<TEntity> entities) { }
+        public virtual void Insert(TEntity entity) { }
+        public virtual void SoftDelete(System.Collections.Generic.IEnumerable<TEntity> entities) { }
+        public virtual void SoftDelete(System.Collections.Generic.IEnumerable<long> ids) { }
+        public virtual void SoftDelete(TEntity entity) { }
+        public virtual void SoftDelete(long id) { }
+        public virtual void Update(System.Collections.Generic.IEnumerable<TEntity> entities) { }
+        public virtual void Update(TEntity entity) { }
+        public virtual void UpdateOrInsert(TEntity entity) { }
+    }
+}
