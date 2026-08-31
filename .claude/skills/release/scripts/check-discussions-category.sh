@@ -1,54 +1,46 @@
 #!/usr/bin/env bash
-# Checks that the Discussions category for a release version exists.
+# Checks that the host Discussions category exists — the one manual prerequisite of the release
+# discussion automation.
 #
-# Release notes link to https://github.com/LimitlessSoft/LSCore/discussions/categories/vX-Y-Z, and
-# the cycle's "preview" and per-change discussions live in that category too. GitHub exposes no API
-# for creating a category — only discussions — so this cannot be automated away; it prints the exact
-# thing to click instead. Run it when the advance branch opens, so the category is there for the
-# whole cycle rather than discovered missing at release time.
+# Release discussions are created by release-discussion.sh into a single permanent category and
+# grouped per version by a label. GitHub exposes no API for creating a category (createDiscussion
+# exists, nothing for categories, and REST has no categories endpoint), so that one category is
+# made by hand, once. Everything after it is automated.
 #
-#   bash .claude/skills/release/scripts/check-discussions-category.sh 10.0.1
-#   bash .claude/skills/release/scripts/check-discussions-category.sh advance/10.0.1
+#   bash .claude/skills/release/scripts/check-discussions-category.sh
+#   LSCORE_RELEASE_CATEGORY=General bash .claude/skills/release/scripts/check-discussions-category.sh
 #
-# Exits 0 if the category exists, 1 if it is missing, 2 if the answer could not be determined
-# (no gh, not logged in, no network) — callers should treat 2 as a warning, not a failure.
+# Exits 0 if it exists, 1 if missing, 2 if it could not be determined (no gh, not logged in, no
+# network) — callers should treat 2 as a warning, not a failure.
 set -uo pipefail
 
 repo=${LSCORE_REPO:-LimitlessSoft/LSCore}
 owner=${repo%/*}
 name=${repo#*/}
+category=${LSCORE_RELEASE_CATEGORY:-Releases}
 
-version=${1:-}
-version=${version#advance/}
-version=${version#v}
-if [ -z "$version" ]; then
-  echo "  FAIL no version given (e.g. 10.0.1, or advance/10.0.1)"
-  exit 2
-fi
-
-slug="v${version//./-}"
-
-command -v gh >/dev/null 2>&1 || { echo "  warn gh not installed — cannot check the '$slug' discussions category"; exit 2; }
+command -v gh >/dev/null 2>&1 || { echo "  warn gh not installed — cannot check the '$category' discussions category"; exit 2; }
 
 categories=$(gh api graphql -f query="
 {
   repository(owner: \"$owner\", name: \"$name\") {
-    discussionCategories(first: 100) { nodes { slug } }
+    discussionCategories(first: 100) { nodes { name } }
   }
-}" -q '.data.repository.discussionCategories.nodes[].slug' 2>/dev/null)
+}" -q '.data.repository.discussionCategories.nodes[].name' 2>/dev/null)
 
 if [ -z "$categories" ]; then
-  echo "  warn could not read discussion categories for $repo — check '$slug' by hand"
+  echo "  warn could not read discussion categories for $repo — check '$category' by hand"
   exit 2
 fi
 
-if grep -qxF "$slug" <<<"$categories"; then
-  echo "  ok   discussions category '$slug' exists"
+if grep -qxF "$category" <<<"$categories"; then
+  echo "  ok   discussions category '$category' exists"
   exit 0
 fi
 
-echo "  FAIL discussions category '$slug' does not exist"
-echo "       release notes link to it and the cycle's preview discussion lives in it"
+echo "  FAIL discussions category '$category' does not exist"
+echo "       release-discussion.sh posts every release discussion into it"
 echo "       create it: https://github.com/$repo/discussions/categories  ->  New category"
-echo "                  name: v$version    (slug becomes $slug)"
+echo "                  name: $category"
+echo "       (or point the release scripts at an existing one: LSCORE_RELEASE_CATEGORY='General')"
 exit 1
