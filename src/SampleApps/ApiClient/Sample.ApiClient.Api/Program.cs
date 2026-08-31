@@ -6,8 +6,10 @@ using Sample.ApiClient.Api.Clients;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 
-// Sample.ApiClient.Backend.Api has to be running on this address.
-const string backendUrl = "http://localhost:5301";
+// Sample.ApiClient.Backend.Api has to be running on this address. The default is the port its
+// launch profile uses; the integration tests override it, because the backend they start binds a
+// free port rather than a fixed one.
+var backendUrl = builder.Configuration["BackendUrl"] ?? "http://localhost:5301";
 
 builder.AddLSCoreApiClientRest(
 	new LSCoreApiClientRestConfiguration<ProductsApiClient>
@@ -26,3 +28,6 @@ var app = builder.Build();
 app.UseLSCoreExceptionsHandler();
 app.MapControllers();
 app.Run();
+
+// Exists so the integration tests can reference this app's entry point.
+public partial class Program { }
