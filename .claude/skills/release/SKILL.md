@@ -38,8 +38,9 @@ It **starts by moving the checkout onto that advance branch and fast-forwarding 
 would pass on code the release does not contain. The switch happens only from a clean tree, so
 a dirty working tree fails immediately, before anything else runs.
 
-Then it verifies: solution builds, the config version matches the branch name, and that packable
-projects and workflow jobs are still 1:1. Fix anything it reports before bumping.
+Then it verifies: solution builds, the config version matches the branch name, the `vX-Y-Z`
+Discussions category exists, and that packable projects and workflow jobs are still 1:1. Fix
+anything it reports before bumping.
 
 It stops rather than guessing if the advance branch is checked out in another worktree (run
 preflight from there instead), or if the branch has local commits that are not on `origin`.
@@ -133,6 +134,10 @@ gh release create vX.Y.Z --title "vX.Y.Z" \
 Release notes are conventionally just that Discussions link, with the category slug being the
 version dotted-to-dashed (`9.1.3` -> `v9-1-3`). Some past releases have empty notes.
 
+That category must already exist or the link is dead — see
+[The discussions category](#the-discussions-category). Preflight fails when it is missing, so
+reaching this step with a working link is the normal case.
+
 ### 5. Open the next advance branch
 
 ```bash
@@ -143,6 +148,35 @@ git checkout -b advance/<next> && git push -u origin advance/<next>
 Contributors branch from here and PR back into it; it is not merged to `main` until its release.
 Leave `version-upgrade.config` alone — it holds the *released* version and the bumper derives the
 next one from it.
+
+Then create that version's Discussions category, right away:
+
+```bash
+bash .claude/skills/release/scripts/check-discussions-category.sh advance/<next>
+```
+
+It prints the exact thing to click when the category is missing. Doing it now rather than at
+release time is the point — the cycle's `vX.Y.Z - preview` and per-change discussions are posted
+into that category all through the cycle, not just at the end.
+
+## The discussions category
+
+Each version gets its own Discussions category (`v9.1.5` -> slug `v9-1-5`). It is not only the
+target of the release-notes link: the cycle's `vX.Y.Z - preview` discussion, the individual
+change discussions, and the final `vX.Y.Z` discussion all live inside it.
+
+**GitHub has no API for creating a category** — the GraphQL schema exposes `createDiscussion` but
+nothing to create a category — so this one step cannot be automated. What is automated is never
+*forgetting* it:
+
+```bash
+bash .claude/skills/release/scripts/check-discussions-category.sh 10.0.1   # or advance/10.0.1
+```
+
+Exit 0 when the category exists, 1 when it is missing (printing the name to create and a link
+straight to the settings page), 2 when it could not tell — no `gh`, not logged in, no network —
+which callers treat as a warning rather than a failure. Preflight runs it as a backstop; the real
+place to run it is [step 5](#5-open-the-next-advance-branch), when the branch opens.
 
 ## Major versions
 

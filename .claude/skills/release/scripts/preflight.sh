@@ -82,6 +82,21 @@ if [ -n "${pat:-}" ]; then
   fi
 fi
 
+# The release notes link to the vX-Y-Z discussions category, and the cycle's preview and per-change
+# discussions live there. It cannot be created via API, so catch a missing one here rather than
+# after the tag is pushed. Ideally it already exists — the branch-open step checks it too.
+check_discussions=$(dirname "$0")/check-discussions-category.sh
+if [ -f "$check_discussions" ]; then
+  discussions_out=$(bash "$check_discussions" "$branch_version")
+  case $? in
+    0) printf '%s\n' "$discussions_out" ;;
+    1) printf '%s\n' "$discussions_out"; fail=1 ;;
+    *) printf '%s\n' "$discussions_out" ;;
+  esac
+else
+  warn "check-discussions-category.sh missing — vX-Y-Z category unverified"
+fi
+
 # Publishable projects and workflow jobs must stay 1:1, or a package silently never ships.
 wf=.github/workflows/pack-and-publish-nuget.yml
 missing=0
