@@ -12,6 +12,7 @@ All 28 published packages share one synchronized version number. A release is
 
 1. Work lands on `advance/X.Y.Z` (branch named for the version it will release).
 2. `tools/version-upgrade` rewrites `<Version>` in **every** `src/LSCore*` csproj and commits.
+   Like every other change to an advance branch, that commit reaches it through a pull request.
 3. That branch is PR'd into `main` and merged.
 4. **Any push to `main` triggers `.github/workflows/pack-and-publish-nuget.yml`**, which runs 28
    independent `dotnet pack` + `dotnet nuget push --skip-duplicate` jobs against nuget.org.
@@ -25,19 +26,29 @@ release silently publishes nothing new.** Always confirm the bump commit is in t
 
 ## Preflight
 
-Run from the repo root, on the advance branch:
+Run from the repo root. The version comes from the advance branch name, so pass it when the
+checkout is on the bump branch rather than on the advance branch itself:
 
 ```bash
-bash .claude/skills/release/scripts/preflight.sh
+bash .claude/skills/release/scripts/preflight.sh advance/X.Y.Z
 ```
 
-It verifies: clean tree, on an `advance/*` branch, solution builds, the config version matches the
-branch name, and that packable projects and workflow jobs are still 1:1. Fix anything it reports
+It verifies: clean tree, a named `advance/*` branch, solution builds, the config version matches
+that branch name, and that packable projects and workflow jobs are still 1:1. Fix anything it reports
 before bumping.
 
 ## Steps
 
 ### 1. Bump the version
+
+`advance/*` is protected: changes must arrive through a pull request with `Build and test` and
+`Format` green, and nobody can bypass that. So the bump is committed on its own branch and PR'd in,
+the same as any other change.
+
+```bash
+sh .claude/skills/worktree/scripts/new-worktree.sh feature/version-bump-X.Y.Z
+cd ../lscore-version-bump-X.Y.Z
+```
 
 The bumper stages the **entire repo** (`version-upgrade.sh` runs `git add ../../.`), so the working
 tree must be clean first or unrelated files ride along in the version commit.
@@ -67,14 +78,24 @@ git show --stat HEAD | head -5                       # only csprojs + the config
 grep -c "<Version>X.Y.Z</Version>" $(git ls-files 'src/**/*.csproj') | grep -c ':1$'
 ```
 
+Then land it on the advance branch:
+
+```bash
+git push -u origin feature/version-bump-X.Y.Z
+gh pr create --base advance/X.Y.Z --head feature/version-bump-X.Y.Z --title "Version upgrade to X.Y.Z"
+```
+
+Merge it once the checks are green. Nothing publishes yet — this PR targets the advance branch.
+
 ### 2. Merge to main
 
 ```bash
-git push origin advance/X.Y.Z
+git checkout advance/X.Y.Z && git pull
 gh pr create --base main --head advance/X.Y.Z --title "Release X.Y.Z"
 ```
 
-Merging the PR is what publishes. Confirm the bump commit is in the PR before merging.
+Merging *this* PR is what publishes. Confirm the bump commit is in it before merging — the
+protection on `advance/*` does not extend to `main`, which takes the release merge directly.
 
 ### 3. Watch the publish
 
@@ -131,8 +152,8 @@ What makes a major different is everything *around* the bump. The major number t
   dependency changed the public surface;
 - calling out the consumer-visible breaks in the release notes.
 
-Land all of that first, as ordinary PRs into the advance branch. The bump itself is the last step,
-on the advance branch, against a clean tree.
+Land all of that first, as ordinary PRs into the advance branch. The bump itself is the last such
+PR, against a clean tree.
 
 ## Hotfixes
 

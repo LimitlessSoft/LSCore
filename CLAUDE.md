@@ -22,7 +22,11 @@ cd ../lscore-<topic>
 
 New branches are cut from the current `advance/*` branch, never from `main` — `main` only
 receives release merges, and any push to it publishes all 28 NuGet packages. PR back into the
-advance branch you started from. Use the `worktree` skill (`.claude/skills/worktree/`) for the
+advance branch you started from.
+
+`advance/*` is protected and nobody can bypass it: every change arrives through a pull request
+with `Build and test` and `Format` green. That includes the release version bump, which gets its
+own PR like anything else. Direct pushes are rejected; creating a new `advance/*` branch is not. Use the `worktree` skill (`.claude/skills/worktree/`) for the
 full procedure, the cleanup steps, and the few things that stay shared across worktrees
 (the NuGet global cache, the global `csharpier` tool, sample-app ports).
 
