@@ -4,12 +4,12 @@
 
 ## Documentation
 
-All project documentation lives in the GitHub wikis, not in the repo.
+All project documentation lives outside this repo.
 
-- **Internal wiki** (architecture, internals, contributing): clone `git@github.com:LimitlessSoft/LSCore.wiki.git` or browse https://github.com/LimitlessSoft/LSCore/wiki
-- **Public wiki** (usage docs, API reference): https://github.com/LimitlessSoft/LSCore-docs/wiki
+- **Internal wiki** (architecture, internals, build/release process): clone `git@github.com:LimitlessSoft/LSCore.wiki.git` or browse https://github.com/LimitlessSoft/LSCore/wiki
+- **Public docs** (usage docs, API reference): published at https://core.wiki.limitlesssoft.com (custom domain; the `limitlesssoft.github.io/LSCore-docs` URL redirects there) and written as Markdown under `docs/` in `git@github.com:LimitlessSoft/LSCore-docs.git`, which GitHub Pages builds from the default branch. The old `LSCore-docs/wiki` is a stub that only redirects there — edit the repo, not the wiki.
 
-When you need context about project architecture, module internals, coding conventions, build/release process, or how to add new features, clone and read the private wiki first.
+When you need context about project architecture, module internals, coding conventions, build/release process, or how to add new features, clone and read the internal wiki first.
 
 ## ⚠️ Always work in a worktree
 
