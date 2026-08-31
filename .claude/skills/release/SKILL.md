@@ -38,7 +38,7 @@ It **starts by moving the checkout onto that advance branch and fast-forwarding 
 would pass on code the release does not contain. The switch happens only from a clean tree, so
 a dirty working tree fails immediately, before anything else runs.
 
-Then it verifies: solution builds, the config version matches the branch name, the `vX-Y-Z`
+Then it verifies: solution builds, the config version matches the branch name, the host
 Discussions category exists, and that packable projects and workflow jobs are still 1:1. Fix
 anything it reports before bumping.
 
@@ -127,16 +127,18 @@ Tags are lightweight and point at the **merge commit on `main`**, not the bump c
 ```bash
 git checkout main && git pull
 git tag vX.Y.Z && git push origin vX.Y.Z
-gh release create vX.Y.Z --title "vX.Y.Z" \
-  --notes "[Release logs](https://github.com/LimitlessSoft/LSCore/discussions/categories/vX-Y-Z)"
 ```
 
-Release notes are conventionally just that Discussions link, with the category slug being the
-version dotted-to-dashed (`9.1.3` -> `v9-1-3`). Some past releases have empty notes.
+Then create the release discussion and its label, and use the URL it prints as the release notes:
 
-That category must already exist or the link is dead — see
-[The discussions category](#the-discussions-category). Preflight fails when it is missing, so
-reaching this step with a working link is the normal case.
+```bash
+bash .claude/skills/release/scripts/release-discussion.sh X.Y.Z            # --dry-run to preview
+gh release create vX.Y.Z --title "vX.Y.Z" --notes "[Release logs](<printed URL>)"
+```
+
+The script is idempotent — an existing label or discussion is reused, never duplicated — so
+re-running it after a partial failure is safe. See
+[Release discussions](#release-discussions) for what it does and why.
 
 ### 5. Open the next advance branch
 
@@ -149,34 +151,45 @@ Contributors branch from here and PR back into it; it is not merged to `main` un
 Leave `version-upgrade.config` alone — it holds the *released* version and the bumper derives the
 next one from it.
 
-Then create that version's Discussions category, right away:
+Nothing to do for Discussions at this point — the per-version label is created by
+`release-discussion.sh` at release time. To open the cycle's `vX.Y.Z - preview` discussion, post it
+in the host category and label it `vX.Y.Z` so it groups with the rest of the cycle.
 
-```bash
-bash .claude/skills/release/scripts/check-discussions-category.sh advance/<next>
+## Release discussions
+
+Every release gets a `vX.Y.Z` discussion, and every discussion from that cycle — the
+`vX.Y.Z - preview`, the individual change threads — carries a `vX.Y.Z` **label**. The release notes
+link to the label-filtered view, which collects them all:
+
+```
+https://github.com/LimitlessSoft/LSCore/discussions?discussions_q=label%3A"v10.0.1"
 ```
 
-It prints the exact thing to click when the category is missing. Doing it now rather than at
-release time is the point — the cycle's `vX.Y.Z - preview` and per-change discussions are posted
-into that category all through the cycle, not just at the end.
-
-## The discussions category
-
-Each version gets its own Discussions category (`v9.1.5` -> slug `v9-1-5`). It is not only the
-target of the release-notes link: the cycle's `vX.Y.Z - preview` discussion, the individual
-change discussions, and the final `vX.Y.Z` discussion all live inside it.
-
-**GitHub has no API for creating a category** — the GraphQL schema exposes `createDiscussion` but
-nothing to create a category — so this one step cannot be automated. What is automated is never
-*forgetting* it:
-
 ```bash
-bash .claude/skills/release/scripts/check-discussions-category.sh 10.0.1   # or advance/10.0.1
+bash .claude/skills/release/scripts/release-discussion.sh 10.0.1 --dry-run   # preview, writes nothing
+bash .claude/skills/release/scripts/release-discussion.sh 10.0.1
 ```
 
-Exit 0 when the category exists, 1 when it is missing (printing the name to create and a link
-straight to the settings page), 2 when it could not tell — no `gh`, not logged in, no network —
-which callers treat as a warning rather than a failure. Preflight runs it as a backstop; the real
-place to run it is [step 5](#5-open-the-next-advance-branch), when the branch opens.
+It ensures the `vX.Y.Z` label exists, creates the discussion in the host category, applies the
+label, and prints both the discussion URL and the release-notes URL. Re-running is safe: an
+existing label or discussion with the same title is reused rather than duplicated.
+
+**Why labels and not a category per version.** Releases 9.1.3 through 9.1.5 each had their own
+category, which is why v10.0.0 shipped with a dead notes link — nobody created `v10-0-0`. That
+could never be automated: GitHub's GraphQL schema has `createDiscussion`, `updateDiscussion` and
+the rest, but nothing for categories, and REST has no categories endpoint at all. Labels do have
+`createLabel` and `addLabelsToLabelable`, and `Discussion` implements `Labelable` — so a label
+gives the same per-cycle grouping and is fully automatable.
+
+The one thing left by hand is the single **host category**, created once, ever:
+
+```bash
+bash .claude/skills/release/scripts/check-discussions-category.sh
+```
+
+It defaults to a category named `Releases`; `LSCORE_RELEASE_CATEGORY` points the scripts at a
+different one. Preflight runs this check, so a missing host category fails the release rather than
+surfacing as a dead link afterwards.
 
 ## Major versions
 
