@@ -27,15 +27,25 @@ release silently publishes nothing new.** Always confirm the bump commit is in t
 ## Preflight
 
 Run from the repo root. The version comes from the advance branch name, so pass it when the
-checkout is on the bump branch rather than on the advance branch itself:
+checkout is not already on that branch:
 
 ```bash
 bash .claude/skills/release/scripts/preflight.sh advance/X.Y.Z
 ```
 
-It verifies: clean tree, a named `advance/*` branch, solution builds, the config version matches
-that branch name, and that packable projects and workflow jobs are still 1:1. Fix anything it reports
-before bumping.
+It **starts by moving the checkout onto that advance branch and fast-forwarding it to
+`origin`**, then runs every check against that latest commit — checking a stale local copy
+would pass on code the release does not contain. The switch happens only from a clean tree, so
+a dirty working tree fails immediately, before anything else runs.
+
+Then it verifies: solution builds, the config version matches the branch name, and that packable
+projects and workflow jobs are still 1:1. Fix anything it reports before bumping.
+
+It stops rather than guessing if the advance branch is checked out in another worktree (run
+preflight from there instead), or if the branch has local commits that are not on `origin`.
+
+Because it leaves the checkout on the advance branch, the bump worktree created in step 1 is cut
+from the right base automatically.
 
 ## Steps
 

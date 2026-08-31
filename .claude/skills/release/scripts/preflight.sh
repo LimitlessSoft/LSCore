@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Pre-release checks for LSCore. Run from the repo root.
 #
-# The version being released comes from the advance branch name. `advance/*` is protected, so the
-# bump is committed on a branch cut from it rather than on it directly. Pass that advance branch
-# as the first argument when the checkout is not on it:
+# The version being released comes from the advance branch name. The script starts by putting the
+# checkout on that branch and pulling it to the latest commit, so every check below runs against
+# what is actually published rather than a stale local copy. Pass the branch when the checkout is
+# not already on it:
 #
 #   bash .claude/skills/release/scripts/preflight.sh advance/10.0.1
 set -uo pipefail
@@ -13,6 +14,7 @@ fail=0
 ok()   { printf '  ok   %s\n' "$1"; }
 bad()  { printf '  FAIL %s\n' "$1"; fail=1; }
 warn() { printf '  warn %s\n' "$1"; }
+die()  { printf '  FAIL %s\n' "$1"; echo; echo "Preflight FAILED — resolve the above before bumping."; exit 1; }
 
 echo "LSCore release preflight"
 echo
@@ -20,21 +22,52 @@ echo
 checked_out=$(git rev-parse --abbrev-ref HEAD)
 branch=${1:-$checked_out}
 case "$branch" in
-  advance/*)
-    if [ "$branch" = "$checked_out" ]; then
-      ok "on $branch"
-    else
-      ok "releasing $branch, from $checked_out"
-    fi
-    ;;
-  *) bad "'$branch' is not an advance/* branch  (pass one as the first argument, e.g. advance/10.0.1)" ;;
+  advance/*) ;;
+  *) die "'$branch' is not an advance/* branch  (pass one as the first argument, e.g. advance/10.0.1)" ;;
 esac
 
-if [ -z "$(git status --porcelain)" ]; then
-  ok "working tree clean"
-else
-  bad "working tree dirty — version-upgrade.sh runs 'git add ../../.' and would sweep these in:"
+# Switch to the advance branch and fast-forward it first — the version, the workflow and the build
+# are all checked against that branch's latest commit, not against whatever happened to be here.
+if [ -n "$(git status --porcelain)" ]; then
+  bad "working tree dirty — cannot switch to $branch, and version-upgrade.sh runs 'git add ../../.'"
   git status --short | sed 's/^/       /'
+  echo
+  echo "Preflight FAILED — resolve the above before bumping."
+  exit 1
+fi
+ok "working tree clean"
+
+git fetch --quiet origin || warn "fetch failed; using the refs already on disk"
+
+if [ "$branch" != "$checked_out" ]; then
+  # A branch checked out in another worktree cannot be checked out here.
+  other=$(git worktree list --porcelain | awk -v b="refs/heads/$branch" '
+    /^worktree /{ wt = substr($0, 10) }
+    $0 == "branch " b { print wt }' | grep -vFx "$PWD")
+  [ -n "$other" ] && die "$branch is checked out in another worktree ($other) — run preflight from there"
+
+  if git show-ref --verify --quiet "refs/heads/$branch"; then
+    git checkout --quiet "$branch" || die "could not check out $branch"
+  elif git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+    git checkout --quiet --track "origin/$branch" || die "could not check out origin/$branch"
+  else
+    die "$branch exists neither locally nor on origin"
+  fi
+  ok "switched to $branch (from $checked_out)"
+else
+  ok "on $branch"
+fi
+
+if git rev-parse --quiet --verify "refs/remotes/origin/$branch" >/dev/null; then
+  if git merge-base --is-ancestor HEAD "origin/$branch"; then
+    git merge --quiet --ff-only "origin/$branch" || die "could not fast-forward $branch to origin/$branch"
+    ok "pulled to $(git rev-parse --short HEAD) — up to date with origin/$branch"
+  else
+    bad "$branch has local commits not on origin/$branch — push or reset before releasing"
+    git log --oneline "origin/$branch..HEAD" | sed 's/^/       /'
+  fi
+else
+  warn "$branch has no origin counterpart — nothing to pull"
 fi
 
 config_version=$(sed -n 's/.*"currentVersion":"\([^"]*\)".*/\1/p' tools/version-upgrade/version-upgrade.config)
