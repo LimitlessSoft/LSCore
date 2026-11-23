@@ -32,7 +32,7 @@ env:
 jobs:
   build-and-test:
     name: Build and test
-    runs-on: ubuntu-latest
+    runs-on: limitless-runners
     steps:
       - uses: actions/checkout@v4
 
@@ -108,7 +108,7 @@ jobs:
 
   format:
     name: Format
-    runs-on: ubuntu-latest
+    runs-on: limitless-runners
     steps:
       - uses: actions/checkout@v4
 
@@ -129,7 +129,7 @@ jobs:
 
   vulnerable-packages:
     name: Vulnerable packages
-    runs-on: ubuntu-latest
+    runs-on: limitless-runners
     # Advisory only: a new advisory against a transitive dependency should be visible without
     # blocking an unrelated pull request. This is the check that surfaced the eight high-severity
     # advisories the legacy Microsoft.AspNetCore.Authentication 2.3.0 dragged in; that pin is gone
