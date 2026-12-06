@@ -142,8 +142,13 @@ instead: no Docker, no sudo, no access to the cluster or the LAN, internet only.
 - `limitless-public`: build-and-test and mutation-testing. Fork pull requests run here, and only
   after a maintainer approves them (the repo requires approval for all external contributors).
 - `limitless-publish`: pack-and-publish only. Its runner group accepts nothing but
-  `pack-and-publish-nuget.yml` on `main`, and the jobs use the `nuget` environment, which holds
-  `NUGET_KEY` and deploys only from `main`.
+  `pack-and-publish-nuget.yml` on `main`, and the jobs use the `nuget` environment, which deploys
+  only from `main`. There is no stored NuGet API key: each job uses `NuGet/login` to swap GitHub's
+  OIDC token for a nuget.org key that expires after an hour (nuget.org Trusted Publishing). The
+  nuget.org policy matches `LimitlessSoft/LSCore`, the file name `pack-and-publish-nuget.yml` and
+  the `nuget` environment, and the repo variable `NUGET_USER` is the nuget.org profile name the
+  policy belongs to. Renaming the workflow or the environment breaks publishing until the policy
+  is updated to match.
 
 Don't move a job to `limitless-runners`, and don't add a job that needs Docker: neither pool has it.
 
