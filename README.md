@@ -5,7 +5,8 @@ Its core principles are Simplicity and Abstraction. To that end, features are di
 
 It is free and open-sourced, do whatever you want with it.
 
-Wiki can be found on [GitHub](https://github.com/LimitlessSoft/LSCore/wiki)
+Usage documentation: https://core.wiki.limitlesssoft.com
+Internal documentation for contributors (architecture, module internals, build and release): [`docs/`](docs/README.md)
 Join discord for discussions: https://discord.gg/PTWERkBV
 
 # Latest release
