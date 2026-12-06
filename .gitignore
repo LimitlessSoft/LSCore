@@ -374,3 +374,6 @@ FodyWeavers.xsd
 
 # .claude/ is agent config, not build output — protect it from [Rr]elease/ etc. above
 !.claude/**
+
+# macOS
+.DS_Store
