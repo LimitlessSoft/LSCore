@@ -142,8 +142,5 @@ rewrite the very versions the note exists to talk about.
 
 ## Known gaps
 
-- **The `internal` label does not exist yet.** The release skill and `release-notes.sh` rely on an
-  `internal` PR label to force a PR into the Internal group, but the repository has none. Create
-  it (`gh label create internal`) before it is first needed.
 - **Discussion searches are capped.** `release-discussion.sh` and `release-notes.sh` both match
   titles case-insensitively, but only among the 100 most recently created discussions.
