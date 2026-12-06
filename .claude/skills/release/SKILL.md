@@ -38,8 +38,10 @@ It **starts by moving the checkout onto that advance branch and fast-forwarding 
 would pass on code the release does not contain. The switch happens only from a clean tree, so
 a dirty working tree fails immediately, before anything else runs.
 
-Then it verifies: solution builds, the config version matches the branch name, and that packable
-projects and workflow jobs are still 1:1. Fix anything it reports before bumping.
+Then it verifies: the solution builds (in a throwaway worktree of the branch, so the checkout
+itself is never built in), the branch names the next patch or next minor after the config version
+(anything else, e.g. a major, is only a warning — see "Major releases"), and packable projects and
+workflow jobs are still 1:1. Fix anything it reports before bumping.
 
 It stops rather than guessing if the advance branch is checked out in another worktree (run
 preflight from there instead), or if the branch has local commits that are not on `origin`.
@@ -104,8 +106,10 @@ git checkout advance/X.Y.Z && git pull
 gh pr create --base main --head advance/X.Y.Z --title "Release X.Y.Z"
 ```
 
-Merging *this* PR is what publishes. Confirm the bump commit is in it before merging — the
-protection on `advance/*` does not extend to `main`, which takes the release merge directly.
+Merging *this* PR is what publishes. Confirm the bump commit is in it before merging. `main` has
+its own branch protection: the PR needs one approving review (or a maintainer's bypass), but it
+has **no required status checks** — nothing on `main` re-runs the build before the publish jobs
+start, so the advance branch's green checks are the only gate.
 
 ### 3. Watch the publish
 
@@ -298,8 +302,10 @@ What makes a major different is everything *around* the bump. The major number t
 
 - retargeting `<TargetFramework>` in every csproj under `src/` and in `tests/Directory.Build.props`;
 - moving the `Microsoft.*` packages onto the matching wave, and refreshing third-party ones;
-- bumping `dotnet-version` in `.github/workflows/pack-and-publish-nuget.yml` and
-  `build-and-test.yml`, and the base images in the sample app Dockerfiles;
+- bumping `dotnet-version` in every workflow that installs the SDK —
+  `.github/workflows/pack-and-publish-nuget.yml`, `build-and-test.yml` and both jobs of
+  `mutation-testing.yml` (an architecture test checks all of them) — and the base images in the
+  sample app Dockerfiles;
 - re-approving `tests/LSCore.Architecture.Tests/ApprovedApi/*.verified.txt` if the framework or a
   dependency changed the public surface;
 - calling out the consumer-visible breaks in the release notes.
@@ -315,9 +321,17 @@ Hotfixes branch from `main` as `hotfix/X.Y.Z.N` and use a fourth version segment
 disagree after a hotfix. The next ordinary bump reads the config and continues from there
 (`9.1.4` + hotfix `9.1.4.1` -> next release `9.1.5`).
 
+Once the hotfix is merged into `main` and published, bring the fix into the open advance branch
+with a second PR from the same `hotfix/X.Y.Z.N` branch into `advance/X.Y.Z` (resolve conflicts in
+that PR; keep the advance branch's csproj versions). `advance/*` accepts changes only through PRs
+with green checks, so this is the only way back — skipping it means the next release silently
+reverts the fix.
+
 ## Adding a new package to the release
 
-A new publishable project needs all three, or it will silently never publish:
+A new publishable project needs all three, or it will silently never publish (the architecture
+tests additionally need a `ProjectReference` from `tests/LSCore.TestKit/LSCore.TestKit.csproj`
+and an approval test — see `docs/contributing/adding-a-module.md`):
 
 1. A `dotnet pack` + `dotnet nuget push` job in `.github/workflows/pack-and-publish-nuget.yml`.
 2. A `ProjectReference` from `src/LSCore.Build/LSCore.Build.csproj`.

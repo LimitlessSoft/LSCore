@@ -150,7 +150,7 @@ query($owner:String!,$name:String!){
     discussions(first:100,orderBy:{field:CREATED_AT,direction:DESC}){nodes{id title body}}
   }
 }' -F owner="$owner" -F name="$name" \
-  -q "[.data.repository.discussions.nodes[] | select(.title==\"$tag\") | \"\(.id) \(.body | gsub(\"\\n\"; \" \"))\"] | first // empty" 2>/dev/null)
+  -q "[.data.repository.discussions.nodes[] | select((.title|ascii_downcase)==\"${tag,,}\") | \"\(.id) \(.body | gsub(\"\\n\"; \" \"))\"] | first // empty" 2>/dev/null)
 
 # Older releases have hand-written discussion bodies -- \"Post release feedback discussion\" plus a
 # curated list of what shipped. Only a body this tooling generated may be replaced.

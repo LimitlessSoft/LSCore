@@ -76,14 +76,16 @@ bumper cannot produce these, so:
 3. Set `<Version>` to the hotfix version by hand in every `src/LSCore*` csproj, `LSCore.Build`
    included (the single-version architecture test requires them to agree).
 4. Open a PR into `main`; merging it publishes through the normal workflow.
+5. Open a second PR from the same hotfix branch into the open `advance/X.Y.Z` branch, keeping the
+   advance branch's csproj versions when resolving conflicts. `advance/*` only takes PRs, so this
+   is the only way back; without it the next release silently reverts the fix.
 
 `version-upgrade.config` is **not** updated -- it keeps the three-segment base, so config and
 csprojs legitimately disagree afterwards. The next ordinary bump continues from the config
 (`9.1.4` + hotfix `9.1.4.1` -> next release `9.1.5`).
 
-How the fix reaches the open advance branch afterwards is not documented anywhere; see
-[Known gaps](release-process.md#known-gaps). The [release skill](../../.claude/skills/release/SKILL.md#hotfixes)
-covers hotfixes in the same terms.
+The [release skill](../../.claude/skills/release/SKILL.md#hotfixes) covers hotfixes in the same
+terms.
 
 ## Major releases
 

@@ -3,7 +3,7 @@
 What a release is, the steps in order, and the background the release tooling relies on: release
 discussions, generated release notes and the public-docs version sweep. The
 [release skill](../../.claude/skills/release/SKILL.md) is the authoritative, executable procedure
--- run its commands, not ones copied from here. Where the skill and reality disagree, see
+-- run its commands, not ones copied from here. For what the tooling still lacks, see
 [Known gaps](#known-gaps).
 
 ## What a release is
@@ -27,9 +27,9 @@ included, happens in worktrees (see
 
 | # | Step | Skill section |
 |---|---|---|
-| 0 | **Preflight** `advance/X.Y.Z`: switches the checkout to the advance branch and fast-forwards it to `origin` (refuses on a dirty tree, on unpushed local commits, or if the branch is checked out in another worktree -- run it there instead), then checks the branch name against the config version, the project/job 1:1 rule, and that the solution builds. | [Preflight](../../.claude/skills/release/SKILL.md#preflight) |
+| 0 | **Preflight** `advance/X.Y.Z`: switches the checkout to the advance branch and fast-forwards it to `origin` (refuses on a dirty tree, on unpushed local commits, or if the branch is checked out in another worktree -- run it there instead), then checks the branch name against the config version (only a warning if it is not the next patch or minor), the project/job 1:1 rule, and that the solution builds -- in a throwaway worktree, so the checkout itself is never built in. | [Preflight](../../.claude/skills/release/SKILL.md#preflight) |
 | 1 | **Bump** in a `feature/version-bump-X.Y.Z` worktree with the version-upgrade tool, verify that only csprojs and the config changed and that every non-sample csproj under `src/` (29: 28 packages + `LSCore.Build`) carries the new version, then PR it into `advance/X.Y.Z` and merge once green. Nothing publishes yet. | [1. Bump the version](../../.claude/skills/release/SKILL.md#1-bump-the-version) |
-| 2 | **Release PR** `advance/X.Y.Z` -> `main`, titled `Release X.Y.Z`. Merging it publishes. | [2. Merge to main](../../.claude/skills/release/SKILL.md#2-merge-to-main) |
+| 2 | **Release PR** `advance/X.Y.Z` -> `main`, titled `Release X.Y.Z`. It needs one approval (or a maintainer bypass) and has no required checks -- the advance branch's green checks are the only gate. Merging it publishes. | [2. Merge to main](../../.claude/skills/release/SKILL.md#2-merge-to-main) |
 | 3 | **Watch** the publish run. 28 parallel jobs can partially fail; re-running failed jobs is safe. nuget.org takes a few minutes to index a package after the push succeeds. | [3. Watch the publish](../../.claude/skills/release/SKILL.md#3-watch-the-publish) |
 | 4 | **Tag** the merge commit on `main` (lightweight `vX.Y.Z`, not the bump commit), post the release discussion, create the GitHub release, then generate the release notes into both. | [4. Tag and create the release](../../.claude/skills/release/SKILL.md#4-tag-and-create-the-release) |
 | 5 | **Sweep the public docs** to the new version, reviewing the diff before `--apply --push`. | [5. Refresh the public docs](../../.claude/skills/release/SKILL.md#5-refresh-the-public-docs) |
@@ -142,34 +142,8 @@ rewrite the very versions the note exists to talk about.
 
 ## Known gaps
 
-Places where the release skill, its scripts and the repository disagree. They are recorded here
-rather than silently fixed in either place.
-
-- **`main` protection.** The skill says the `advance/*` protection "does not extend to `main`,
-  which takes the release merge directly". In fact `main` has its own classic branch protection:
-  a pull request with **one approving review** (code-owner review is enabled but there is no
-  `CODEOWNERS` file), no required status checks, not enforced on admins, and a bypass for one
-  maintainer. So the release PR needs an approval or that maintainer's bypass, and nothing on
-  `main` re-runs the build before the publish jobs start.
-- **Preflight's version check.** The skill says preflight verifies "the config version matches the
-  branch name". `preflight.sh` actually checks that the branch names the next patch or next minor
-  after the config version, and only **warns** otherwise (e.g. on a major) -- it never fails on it.
-- **Preflight builds in the main checkout.** Preflight must run where the advance branch is
-  checked out, normally the main checkout, and it runs `dotnet build LSCore.sln` there (logging to
-  `/tmp/lscore-preflight-build.log`) -- contrary to the rule that nothing is built in the main
-  checkout.
-- **Major releases miss a workflow.** The skill's major-version checklist names only
-  `pack-and-publish-nuget.yml` and `build-and-test.yml` for the `dotnet-version` bump.
-  `mutation-testing.yml` installs the SDK too (in both its jobs), and the architecture test checks
-  every workflow, so it must be bumped as well (see [Versioning](versioning.md#major-releases)).
-- **The `internal` label does not exist.** The skill and `release-notes.sh` rely on an `internal`
-  PR label, but the repository has none. Create it (`gh label create internal`) the first time it
-  is needed.
-- **Discussion title matching differs between the scripts.** `release-discussion.sh` finds an
-  existing discussion case-insensitively; `release-notes.sh` looks for the announcement with an
-  exact `vX.Y.Z` title match. A discussion the first script reused under different casing would not
-  be found by the second, and its body would not be updated. Both only search the 100 most recently
-  created discussions.
-- **No hotfix back-merge.** Neither the skill nor these docs say how a hotfix merged into `main`
-  gets back into the open `advance/*` branch, and `advance/*` accepts changes only through PRs with
-  green checks.
+- **The `internal` label does not exist yet.** The release skill and `release-notes.sh` rely on an
+  `internal` PR label to force a PR into the Internal group, but the repository has none. Create
+  it (`gh label create internal`) before it is first needed.
+- **Discussion searches are capped.** `release-discussion.sh` and `release-notes.sh` both match
+  titles case-insensitively, but only among the 100 most recently created discussions.

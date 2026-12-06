@@ -30,9 +30,7 @@ under Fixes, and some other prefixes under Internal (see
 - **`main`** -- classic branch protection, separate from the ruleset: a pull request with one
   approving review (code-owner review is also switched on, but the repository has no
   `CODEOWNERS` file), **no required status checks**, not enforced on admins, and a bypass for one
-  maintainer. Nothing on `main` re-runs the build before the publish jobs start. The release
-  skill describes this differently; see
-  [Known gaps](../releasing/release-process.md#known-gaps).
+  maintainer. Nothing on `main` re-runs the build before the publish jobs start.
 
 ## Contributing workflow
 
