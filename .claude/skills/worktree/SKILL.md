@@ -76,8 +76,9 @@ dotnet run --project src/SampleApps/Validation/Sample.Validation.Api --urls http
   upgrade it to satisfy one worktree.
 - Never kill a `dotnet run` you did not start in this session — another worktree or
   the user may be running a sample app.
-- Releases and version bumps run on the `advance/*` branch itself, not a feature
-  worktree. `version-upgrade.sh` runs `git add ../../.`, so the tree must be clean.
+- Version bumps run in their own `feature/version-bump-X.Y.Z` worktree and reach the
+  `advance/*` branch through a PR (see the `release` skill). `version-upgrade.sh` runs
+  `git add ../../.`, so the tree must be clean.
 
 ## Cleaning up
 
