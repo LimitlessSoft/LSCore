@@ -38,7 +38,7 @@ env:
 jobs:
   mutation-testing:
     name: Mutation testing
-    runs-on: limitless-runners
+    runs-on: limitless-public
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -87,7 +87,7 @@ jobs:
   # See tests/README.md for what was measured.
   stryker:
     name: Stryker.NET (advisory)
-    runs-on: limitless-runners
+    runs-on: limitless-public
     timeout-minutes: 60
     continue-on-error: true
     steps:

@@ -6,7 +6,8 @@ on:
 
 jobs:
   pack-and-publish-api-client-rest:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -23,7 +24,8 @@ jobs:
         run: dotnet nuget push src/LSCore.ApiClient/LSCore.ApiClient.Rest/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-api-client-rest-dependency-injection:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -40,7 +42,8 @@ jobs:
         run: dotnet nuget push src/LSCore.ApiClient/LSCore.ApiClient.Rest.DependencyInjection/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-auth-contracts:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -57,7 +60,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Auth/LSCore.Auth.Contracts/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-auth-key-contracts:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -74,7 +78,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Auth/LSCore.Auth.Key.Contracts/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-auth-key-dependency-injection:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -91,7 +96,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Auth/LSCore.Auth.Key.DependencyInjection/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-auth-permission-contracts:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -108,7 +114,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Auth/LSCore.Auth.Permission.Contracts/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-auth-permission-dependency-injection:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -125,7 +132,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Auth/LSCore.Auth.Permission.DependencyInjection/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-auth-permission-domain:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -142,7 +150,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Auth/LSCore.Auth.Permission.Domain/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-auth-role-contracts:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -159,7 +168,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Auth/LSCore.Auth.Role.Contracts/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-auth-role-dependency-injection:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -176,7 +186,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Auth/LSCore.Auth.Role.DependencyInjection/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-auth-role-domain:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -193,7 +204,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Auth/LSCore.Auth.Role.Domain/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-auth-userpass-contracts:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -210,7 +222,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Auth/LSCore.Auth.UserPass.Contracts/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-auth-userpass-dependency-injection:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -227,7 +240,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Auth/LSCore.Auth.UserPass.DependencyInjection/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-auth-userpass-domain:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -244,7 +258,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Auth/LSCore.Auth.UserPass.Domain/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-exceptions:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -261,7 +276,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Exceptions/LSCore.Exceptions/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-exceptions-dependency-injection:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -278,7 +294,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Exceptions/LSCore.Exceptions.DependencyInjection/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-mapper-contracts:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -295,7 +312,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Mapper/LSCore.Mapper.Contracts/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-mapper-domain:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -312,7 +330,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Mapper/LSCore.Mapper.Domain/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-repository-contracts:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -329,7 +348,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Repository/LSCore.Repository.Contracts/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-repository:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -346,7 +366,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Repository/LSCore.Repository/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-sort-and-page-contracts:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -363,7 +384,8 @@ jobs:
         run: dotnet nuget push src/LSCore.SortAndPage/LSCore.SortAndPage.Contracts/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-sort-and-page-domain:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -380,7 +402,8 @@ jobs:
         run: dotnet nuget push src/LSCore.SortAndPage/LSCore.SortAndPage.Domain/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-validation-contracts:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -397,7 +420,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Validation/LSCore.Validation.Contracts/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-validation-domain:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -414,7 +438,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Validation/LSCore.Validation.Domain/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-dependency-injection:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -431,7 +456,8 @@ jobs:
         run: dotnet nuget push src/LSCore.DependencyInjection/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-logging:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -448,7 +474,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Logging/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-common-extensions:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -465,7 +492,8 @@ jobs:
         run: dotnet nuget push src/LSCore.Common/LSCore.Common.Extensions/bin/Release/*.nupkg --api-key ${{ secrets.NUGET_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   pack-and-publish-common-contracts:
-    runs-on: limitless-runners
+    runs-on: limitless-publish
+    environment: nuget
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
