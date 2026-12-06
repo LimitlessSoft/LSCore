@@ -94,11 +94,20 @@ while IFS= read -r p; do
 done < <(grep -oP '(?<=dotnet pack )\S+\.csproj' "$wf" | sort)
 [ "$missing" -eq 0 ] && ok "$(grep -c 'dotnet pack' "$wf") publish jobs match $(grep -l '<Description>' $(find src -name '*.csproj') | wc -l) publishable projects"
 
-if dotnet build LSCore.sln --nologo -v q >/tmp/lscore-preflight-build.log 2>&1; then
-  ok "solution builds"
+# Build in a throwaway worktree of this commit, never in the checkout itself (CLAUDE.md: nothing is
+# built in the main checkout, which is where preflight normally runs).
+build_dir=$(mktemp -d)
+build_log="$build_dir/build.log"
+if git worktree add --quiet --detach "$build_dir/tree" HEAD; then
+  if dotnet build "$build_dir/tree/LSCore.sln" --nologo -v q >"$build_log" 2>&1; then
+    ok "solution builds (in a temporary worktree)"
+  else
+    bad "solution build failed — see $build_log"
+    tail -5 "$build_log" | sed 's/^/       /'
+  fi
+  git worktree remove --force "$build_dir/tree" || warn "could not remove $build_dir/tree"
 else
-  bad "solution build failed — see /tmp/lscore-preflight-build.log"
-  tail -5 /tmp/lscore-preflight-build.log | sed 's/^/       /'
+  bad "could not create a temporary worktree to build in"
 fi
 
 echo

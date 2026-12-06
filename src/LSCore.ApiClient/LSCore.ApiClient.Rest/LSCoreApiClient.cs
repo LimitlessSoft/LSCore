@@ -6,7 +6,21 @@ namespace LSCore.ApiClient.Rest;
 
 public abstract class LSCoreApiClient
 {
-	protected readonly HttpClient _httpClient = new();
+	/// <summary>
+	/// One connection pool for every client. Clients are registered as transient and nothing
+	/// disposes them, so a handler per instance would leak sockets; a shared handler with a bounded
+	/// connection lifetime reuses connections and still picks up DNS changes. Cookies are off so
+	/// that no client can see another's.
+	/// </summary>
+	private static readonly SocketsHttpHandler SharedHandler = new()
+	{
+		PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+		UseCookies = false,
+	};
+
+	// The HttpClient itself is cheap and per instance (its base address and default headers are
+	// per client); disposeHandler: false keeps the shared handler alive when one is disposed.
+	protected readonly HttpClient _httpClient = new(SharedHandler, disposeHandler: false);
 
 	public LSCoreApiClient(ILSCoreApiClientRestConfiguration configuration)
 	{
