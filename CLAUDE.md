@@ -4,7 +4,7 @@
 
 ## Documentation
 
-- **Internal docs** (architecture, module internals, build/release process, contributing): Markdown under `docs/` in this repo, starting at `docs/README.md`. They change through the same PRs as the code — when a change makes a page wrong, fix the page in that PR. (The old GitHub wiki, `LSCore.wiki`, is retired; don't edit or read it.)
+- **Internal docs** (architecture, module internals, build/release process, contributing): Markdown under `docs/` in this repo, starting at `docs/README.md` and organised as `architecture/`, `modules/` (one page per module), `contributing/` and `releasing/`. They change through the same PRs as the code — when a change makes a page wrong, fix the page in that PR. (The old GitHub wiki, `LSCore.wiki`, is retired; don't edit or read it.)
 - **Public docs** (usage docs, API reference): published at https://core.wiki.limitlesssoft.com (custom domain; the `limitlesssoft.github.io/LSCore-docs` URL redirects there) and written as Markdown under `docs/` in `git@github.com:LimitlessSoft/LSCore-docs.git`, which GitHub Pages builds from the default branch. The old `LSCore-docs/wiki` is a stub that only redirects there — edit the repo, not the wiki.
 
 When you need context about project architecture, module internals, coding conventions, build/release process, or how to add new features, read the relevant page under `docs/` first.

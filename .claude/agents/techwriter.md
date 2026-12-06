@@ -48,10 +48,10 @@ the stale comment.
   dependencies, unless the exact number is the point.
 - **Document current behaviour, not intentions.** If behaviour looks like a bug, document it as
   it is and report it; don't paper over it.
-- **Links between internal pages are relative** (`Auth.md#key-middleware`) so they work on
+- **Links between internal pages are relative** (`../modules/auth.md#key-middleware`) so they work on
   GitHub and in an editor. After editing, check that every link and `#anchor` you touched
   resolves.
-- A new internal page gets an entry in `docs/README.md`.
+- A new internal page goes in the folder for its kind (`architecture/`, `modules/`, `contributing/`, `releasing/`), is named in lowercase kebab-case, and gets an entry in `docs/README.md`. Each fact lives on one page; link to it rather than repeating it.
 
 ## Workflow
 
