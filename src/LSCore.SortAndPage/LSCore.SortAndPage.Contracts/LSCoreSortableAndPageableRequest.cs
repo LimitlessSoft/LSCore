@@ -21,9 +21,8 @@ public class LSCoreSortableAndPageableRequest<TSortColumn> : LSCoreSortableReque
 
 	/// <summary>
 	/// Rejects the values paging cannot be performed with. These properties are bound straight
-	/// from the query string, so without this a <c>?pageSize=0</c> reaches
-	/// <see cref="LSCorePaginationData.TotalPages"/> as a division by zero and a
-	/// <c>?currentPage=0</c> reaches the query as a negative <c>Skip</c>.
+	/// from the query string, so without this a <c>?pageSize=0</c> would silently return an empty
+	/// page and a <c>?currentPage=0</c> would reach the query as a negative <c>Skip</c>.
 	/// </summary>
 	/// <exception cref="LSCoreBadRequestException">
 	/// Thrown if the page size is outside <c>1..</c><see cref="MaxPageSize"/>, or the current page

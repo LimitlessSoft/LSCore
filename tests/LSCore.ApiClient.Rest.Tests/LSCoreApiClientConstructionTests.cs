@@ -93,10 +93,8 @@ public class LSCoreApiClientConstructionTests
 	[Fact]
 	public void Every_instance_constructs_its_own_HttpClient()
 	{
-		// LSCoreApiClient does `protected readonly HttpClient _httpClient = new();` and the DI
-		// extension registers clients as transient, so every resolution allocates a socket-owning
-		// HttpClient that nothing ever disposes. Pinned as the current behaviour; the fix is
-		// IHttpClientFactory.
+		// Base address and default headers live on the HttpClient, so each client needs its own;
+		// the connection pool underneath is a shared handler that is never disposed.
 		var configuration = Configuration();
 
 		var clients = Enumerable.Range(0, 3).Select(_ => new TestApiClient(configuration)).ToList();

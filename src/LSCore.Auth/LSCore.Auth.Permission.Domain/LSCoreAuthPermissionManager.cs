@@ -17,7 +17,7 @@ public class LSCoreAuthPermissionManager<TAuthEntityIdentifier, TPermission>(
 			return false;
 
 		var user = userRepository.GetOrDefault(identifier);
-		if (user == null)
+		if (user?.Permissions == null)
 			return false;
 
 		foreach (var permission in permissions)

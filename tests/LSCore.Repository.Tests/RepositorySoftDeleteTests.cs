@@ -1,5 +1,6 @@
 using LSCore.Exceptions;
 using LSCore.TestKit.Data;
+using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Xunit;
 
@@ -28,6 +29,24 @@ public class RepositorySoftDeleteTests : RepositoryTestBase
 		CreateRepository(recording).SoftDelete(seeded);
 
 		recording.SaveChangesCallCount.ShouldBe(1);
+	}
+
+	[Fact]
+	public void SoftDelete_entity_loaded_by_another_context_is_persisted()
+	{
+		var seeded = Seed();
+		using var other = NewContext();
+		var detached = other.Set<TestEntity>().AsNoTracking().Single(x => x.Id == seeded.Id);
+		using var context = NewContext();
+
+		CreateRepository(context, currentUserId: 42).SoftDelete(detached);
+
+		using var verification = NewContext();
+		var row = verification.Set<TestEntity>().Single(x => x.Id == seeded.Id);
+		row.IsActive.ShouldBeFalse();
+		row.UpdatedAt.ShouldBe(Now);
+		row.UpdatedBy.ShouldBe(42);
+		row.Name.ShouldBe(seeded.Name);
 	}
 
 	[Fact]
