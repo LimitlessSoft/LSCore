@@ -68,11 +68,11 @@ private static void AddServicesFollowingLSCoreValidatorConventions(
 Key implementation details:
 
 - **Filtered out**: abstract classes, generic types (open or closed), interfaces, and non-class types.
-- **Traverses the full inheritance chain**: The method walks up `BaseType` until it finds a generic type whose definition name contains `"LSCoreValidatorBase"`. This means validators can inherit from intermediate base classes and still be discovered.
+- **Traverses the full inheritance chain**: The method walks up `BaseType` until it finds a generic type whose definition name contains `"LSCoreValidatorBase"`. This means validators can inherit from intermediate base classes and still be discovered. It stops at the *nearest* match, so a user-defined generic base whose name contains `LSCoreValidatorBase` captures the registration (see [Dependency Injection](Dependency-Injection.md#3-lscore-validator-conventions)).
 - **Registered as singletons**: Validators are stateless rule definitions, so singleton lifetime is appropriate and avoids repeated allocation.
 - **Service key is the base type**: A validator `CreateUserRequestValidator : LSCoreValidatorBase<CreateUserRequest>` is registered as `LSCoreValidatorBase<CreateUserRequest>`, not as the concrete type. This is important because the `Validate()` extension resolves by `LSCoreValidatorBase<T>`.
 
-The scanning is controlled by the `IncludeLSCoreValidators` flag in `LSCore.DependencyInjection.Constants`, which defaults to `true` and can be disabled via `options.Scan.DisableLSCoreValidators()`.
+The scanning is controlled by the `IncludeLSCoreValidators` flag in the internal `LSCore.DependencyInjection.Constants` class, which defaults to `true` and can be disabled via `options.Scan.DisableLSCoreValidators()`. The flag is process-wide static state and is never reset.
 
 ### Phase 2: Invocation
 
@@ -110,6 +110,13 @@ Step-by-step:
 3. **Execute**: Calls `AbstractValidator<T>.Validate(sender)` from FluentValidation.
 4. **Error path**: If `validationResult.IsValid` is false, serializes the `Errors` collection (a `List<ValidationFailure>`) to JSON via `Newtonsoft.Json` and throws `LSCoreBadRequestException` with that JSON as the message.
 
+**`T` is the static type, not the runtime type.** `T` is inferred from the compile-time type of the expression, and the runtime type of the object is never consulted (pinned by `GenericInferenceTests`):
+
+- A `DerivedRequest` held in a `BaseRequest` variable is validated by `LSCoreValidatorBase<BaseRequest>` only; the derived validator's rules silently never run. If no base validator exists, the call throws "No validator registered" even though one exists for the runtime type.
+- A value typed as `object` looks up `LSCoreValidatorBase<object>`.
+- Because `where T : class` admits interfaces, a validator written against an interface is found only from an interface-typed call site.
+- The fix is to name the type argument (`request.Validate<DerivedRequest>()`) or cast at the call site.
+
 ### Phase 3: Error Handling
 
 The `LSCoreExceptionsHandleMiddleware` catches `LSCoreBadRequestException` and writes a 400 response:
@@ -121,6 +128,20 @@ case LSCoreBadRequestException:
 ```
 
 The exception message (the JSON array of validation failures) is written directly to the response body. Because the message parses as a JSON array, the middleware sets `Content-Type: application/json; charset=utf-8` (see [Exceptions](Exceptions.md#response-format)).
+
+### Payload shape
+
+Nothing in LSCore declares the body shape -- it is FluentValidation's `ValidationFailure` serialized with default Newtonsoft settings -- yet consumers parse it, so it is effectively public API. `ValidationPayloadTests` snapshots it (`ValidationPayloadTests.Validate_payload_shape_is_stable.verified.txt`) as a guard against FluentValidation upgrades. Each element has exactly these members:
+
+```json
+[{"PropertyName":"Name","ErrorMessage":"'Name' must be at least 5 characters.","AttemptedValue":"ab","CustomState":{"Field":"name","Retryable":true},"Severity":1,"ErrorCode":"NAME_TOO_SHORT","FormattedMessagePlaceholderValues":{"MinLength":5,"MaxLength":-1,"TotalLength":2,"PropertyName":"Name","PropertyValue":"ab","PropertyPath":"Name"}}]
+```
+
+Known warts, all pinned by tests:
+
+- `Severity` is serialized as an integer (`Error` = 0, `Warning` = 1), not as its name -- no `StringEnumConverter` is configured.
+- `AttemptedValue` (and `FormattedMessagePlaceholderValues.PropertyValue`) echo the rejected value unconditionally, so a rule on a secret field such as a password puts the secret in the response body and in any log of the exception message.
+- `AttemptedValue` holds the rejected object graph. Newtonsoft's default `ReferenceLoopHandling` is `Error`, so validating a property whose value has a back-reference to itself throws `JsonSerializationException` from inside `Validate()` -- the client gets a 500 instead of a 400.
 
 ---
 
@@ -142,9 +163,10 @@ public static string GetValidationMessage(this Enum value, params object?[] args
 ```
 
 - Uses reflection to read `LSCoreValidationMessageAttribute` from enum fields.
-- Falls back to `value.ToString()` (the enum member name) if the attribute is missing.
-- The parameterized overload delegates to `string.Format`, so message strings can use `{0}`, `{1}`, etc.
-- `GetCustomAttribute<T>` returns the first matching attribute; multiple attributes on the same field are not supported.
+- Falls back to `value.ToString()` if the attribute is missing: the member name for a defined member, the number for an undefined value (`(Code)999` gives `"999"`), and the comma-separated names for a `[Flags]` combination (a combination is not a field, so no attribute is read even if each member carries one).
+- This fallback differs from `LSCore.Common`'s `EnumExtensions.GetDescription()`, which throws `InvalidOperationException` for a member without a description -- the two helpers are not interchangeable.
+- The parameterized overload delegates to `string.Format` with no `IFormatProvider`, so message strings can use `{0}`, `{1}`, etc., and numbers and dates are rendered in the thread's `CurrentCulture`. A placeholder with no matching argument, or unbalanced braces, throws `FormatException`; extra arguments are ignored; a `null` argument renders as an empty string.
+- `LSCoreValidationMessageAttribute` derives from `System.ComponentModel.DescriptionAttribute`, which is `AllowMultiple = false`, so a field carries at most one. A plain `[Description]` is not picked up by `GetValidationMessage`.
 
 ### Domain Extensions (`LSCore.Validation.Domain.Extensions`)
 
@@ -192,7 +214,7 @@ The DI scanning method checks `baseType.GetGenericTypeDefinition().Name.Contains
 
 ### Why Newtonsoft.Json Instead of System.Text.Json
 
-The validation module uses `Newtonsoft.Json` to serialize `ValidationFailure` objects. FluentValidation's `ValidationFailure` class has properties that may require custom serialization handling. Newtonsoft.Json provides broader default serialization support without requiring explicit converters.
+The validation module uses `Newtonsoft.Json` with default settings (`JsonConvert.SerializeObject(validationResult.Errors)`) to serialize `ValidationFailure` objects. No rationale for the choice is recorded in the code. Whatever the reason, switching serializers or settings would change the [payload shape](#payload-shape) consumers parse, so it is a breaking change.
 
 ### Why InvalidOperationException When No Validator Is Found
 

@@ -24,6 +24,8 @@ src/LSCore.Repository/
     LSCore.Repository.csproj
 ```
 
+Tests live in `tests/LSCore.Repository.Tests` (SQLite and in-memory EF Core contexts from `tests/LSCore.TestKit`). They pin most of the edge cases described below, including the warts.
+
 ## Dependency Graph
 
 ```
@@ -37,7 +39,7 @@ LSCore.Repository.Contracts
   -> Microsoft.Extensions.Configuration.Abstractions 10.0.x
 ```
 
-The Contracts package takes a dependency on `Microsoft.EntityFrameworkCore` because `ILSCoreEntityMap` references `EntityTypeBuilder<TEntity>` from EF Core's `Microsoft.EntityFrameworkCore.Metadata.Builders` namespace. The `ILSCoreDbContext` interface also references `DbSet<T>`.
+The Contracts package takes a dependency on `Microsoft.EntityFrameworkCore` because `ILSCoreEntityMap` references `EntityTypeBuilder<TEntity>` from EF Core's `Microsoft.EntityFrameworkCore.Metadata.Builders` namespace. The `ILSCoreDbContext` interface also references `DbSet<T>`. Nothing in the package uses `Microsoft.Extensions.Configuration.Abstractions`; the reference is carried as-is and pinned by `tests/LSCore.Architecture.Tests/DependencyContractTests.cs`, so removing it is a deliberate dependency change.
 
 ## Contracts vs. Implementations
 
@@ -99,7 +101,7 @@ public class CurrentUserProvider(LSCoreAuthContextEntity<long> authContext)
 }
 ```
 
-Register it (`services.AddScoped<ILSCoreCurrentUserProvider, CurrentUserProvider>()`) and take it in the derived repository's constructor:
+`LSCoreAuthContextEntity<TEntityIdentifier>` is registered scoped by `AddLSCoreAuthUserPass` (and populated by the auth middleware), so this only works when that is in place. Register the provider (`services.AddScoped<ILSCoreCurrentUserProvider, CurrentUserProvider>()`) and take it in the derived repository's constructor:
 
 ```csharp
 public class UserRepository(ILSCoreDbContext dbContext, ILSCoreCurrentUserProvider currentUser)
@@ -187,8 +189,11 @@ public virtual void Update(IEnumerable<TEntity> entities)
 ```
 
 - Same delegation pattern: single routes to batch.
-- `UpdatedAt` and, when a current user is available, `UpdatedBy` are set automatically. Unlike `CreatedBy`, `UpdatedBy` is always overwritten: it carries the *previous* writer's identifier, so there is no caller-assigned value to preserve -- it always describes the write happening now.
-- Uses EF Core's `UpdateRange`, which marks all properties as modified.
+- `UpdatedAt` and, when a current user is available, `UpdatedBy` are set automatically. Unlike `CreatedBy`, `UpdatedBy` is always overwritten: whatever it held describes the *previous* write, so there is no caller-assigned value to preserve.
+- Uses EF Core's `UpdateRange`, which attaches detached entities and marks **every** property modified. A detached entity built from a partial DTO therefore writes defaults over the columns it did not populate -- including `CreatedAt`, `CreatedBy` and `IsActive`. Load the entity first (or set those fields) before calling `Update`.
+- `Update` does not filter on `IsActive`, so a soft-deleted entity can be updated (and stays inactive unless the caller flips `IsActive`).
+- An entity whose `Id` has no row fails in `SaveChanges()` with EF Core's `DbUpdateConcurrencyException`, not `LSCoreNotFoundException`.
+- `SaveChanges()` runs even for an empty collection.
 
 ### UpdateOrInsert
 
@@ -202,7 +207,7 @@ public virtual void UpdateOrInsert(TEntity entity)
 }
 ```
 
-Uses `Id == 0` as the heuristic for "this is a new entity." This works because `long` defaults to `0` and database-generated IDs will always be non-zero after insert.
+Uses `Id == 0` as the heuristic for "this is a new entity." This works because `long` defaults to `0` and database-generated IDs will always be non-zero after insert. Any other id -- including a negative one -- takes the update path, so an id with no row throws `DbUpdateConcurrencyException` (see above). The insert path never revives a previously soft-deleted row; it always adds a new one.
 
 ### Soft Delete
 
@@ -236,6 +241,7 @@ public virtual void SoftDelete(IEnumerable<TEntity> entities)
 
 - Soft delete sets `IsActive = false` and updates `UpdatedAt`, and `UpdatedBy` when a current user is available.
 - **Idempotent**: entities that are already inactive are skipped, so their `UpdatedAt`/`UpdatedBy` are not bumped. If nothing in the batch is active, the method returns without calling `SaveChanges()`.
+- Unlike `Update`, the entity overloads never call `Update`/`Attach` -- they mutate the objects and rely on the change tracker. An entity passed in that the context is not tracking (for example one loaded by a different context, or built by hand) is flipped in memory but **nothing is persisted**. The id overloads are safe because `GetForDelete` loads tracked entities. (Follows from the code; no test pins it.)
 - All id-based overloads (single and batch) route through the private `GetForDelete` helper rather than `Get`:
 
 ```csharp
@@ -275,6 +281,8 @@ public virtual void HardDelete(IEnumerable<TEntity> entities)
 - Permanently removes records. No soft-delete flag, no undo.
 - Id resolution goes through the same `GetForDelete` helper, so a soft-deleted row **can** be purged by id, and any missing id throws `LSCoreNotFoundException`.
 - The entity overloads remove whatever they are given, active or not.
+- Unlike `SoftDelete`, there is no short-circuit: an empty id list or empty collection still calls `SaveChanges()` (flushing anything else pending on the context).
+- Dependent rows are not handled: when the database restricts the delete through a foreign key, the provider's error surfaces as EF Core's `DbUpdateException`.
 
 ---
 
@@ -320,7 +328,7 @@ public abstract class LSCoreEntityMap<TEntity> : ILSCoreEntityMap<TEntity>
 
 ### How Mapping Works
 
-1. The `Map` method is called (either directly via `new MyMap().Map` or via the `AddMap` extension).
+1. The `Map` method is called (either directly, `modelBuilder.Entity<Product>(b => new ProductMap().Map(b))`, or via the `AddMap` extension). `Map` is not virtual; customisation goes through `Mapper`.
 2. If `SuppressDefaultMapping` is `false` (the default), `MapDefaultFields` runs first, configuring the standard `LSCoreEntity` fields.
 3. Then the abstract `Mapper` action runs, applying entity-specific configuration.
 4. The `EntityTypeBuilder` is returned, allowing further chaining if needed.
@@ -373,8 +381,9 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
     base.OnModelCreating(modelBuilder);
 
-    // Option A: Pass the Map method directly
-    modelBuilder.Entity<Product>(new ProductMap().Map);
+    // Option A: Call Map from a lambda (a method group does not compile:
+    // Map returns EntityTypeBuilder<T>, Entity<T>() wants an Action -- CS0407)
+    modelBuilder.Entity<Product>(b => new ProductMap().Map(b));
 
     // Option B: Use the AddMap extension
     modelBuilder.Entity<Product>().AddMap(new ProductMap());
@@ -404,11 +413,11 @@ public static class LSCoreExtensions
 
 ```csharp
 // These are equivalent:
-modelBuilder.Entity<Product>(new ProductMap().Map);
+modelBuilder.Entity<Product>(b => new ProductMap().Map(b));
 modelBuilder.Entity<Product>().AddMap(new ProductMap());
 ```
 
-The `AddMap` variant is slightly more readable when chaining or when the map instantiation is more complex.
+The `AddMap` variant is what the tests and TestKit use, and it chains. Note its constraint is only `TEntity : class`, because it accepts any `ILSCoreEntityMap<TEntity>`, not just `LSCoreEntityMap<TEntity>`.
 
 ---
 
@@ -418,9 +427,10 @@ The `AddMap` variant is slightly more readable when chaining or when the map ins
 
 `LSCoreRepositoryBase` depends on `ILSCoreDbContext`, not on `DbContext` or `LSCoreDbContext`. This:
 
-- Keeps the repository testable. You can mock `ILSCoreDbContext` without needing a real EF Core `DbContext`.
-- Allows alternate implementations (for example, an in-memory context for testing that does not inherit from `DbContext`).
+- Keeps the repository testable. You can substitute `ILSCoreDbContext` (the tests use NSubstitute) and assert on `SaveChanges()` calls without the real context persisting anything.
 - Enforces a minimal surface area -- the repository only needs `Set<T>()` and `SaveChanges()`.
+
+The abstraction is not EF-free: `Set<T>()` returns EF Core's `DbSet<T>`, so even a substitute has to hand back a `DbSet<T>` from some real (for example in-memory) `DbContext`, which is what `LSCoreDbContextTests` does.
 
 ### Why SaveChanges in every operation
 
@@ -428,15 +438,17 @@ Each `Insert`, `Update`, `SoftDelete`, and `HardDelete` calls `SaveChanges()` im
 
 - Every operation is self-contained and atomic at the repository level.
 - Consumers do not need to remember to call `SaveChanges()`.
-- The tradeoff is that cross-repository transactions require explicit `DbContext` transaction management outside the repository pattern.
+- The tradeoff is that cross-repository transactions require explicit `DbContext` transaction management outside the repository pattern. The repository never opens a transaction itself, so a caller-supplied `Database.BeginTransaction()` can wrap several calls; without one, an earlier write stays committed when a later call fails.
+- `SaveChanges()` saves the whole context, not just this repository's entities: any repository (or caller code) sharing the scoped context has its pending changes flushed by whichever call saves next.
+
+Reads (`Get`, `GetOrDefault`, `GetMultiple`) never save.
 
 ### Why LSCoreEntity is a class, not just an interface
 
 The repository generic constraint is `where TEntity : LSCoreEntity` (class), not `where TEntity : ILSCoreEntity` (interface). This ensures:
 
 - All entities share the exact same property implementations (no risk of mismatched property behavior).
-- EF Core can reliably track inheritance hierarchies.
-- The `new` keyword on `ILSCoreEntity.Id` (which shadows `ILSCoreEntityBase.Id`) is resolved cleanly through the concrete class.
+- The `new` keyword on `ILSCoreEntity.Id` (which shadows `ILSCoreEntityBase.Id`) is resolved cleanly through the concrete class: `LSCoreEntity.Id` implements both.
 
 ### Why entity maps are not auto-discovered
 
@@ -448,10 +460,7 @@ Requiring explicit `OnModelCreating` wiring instead of assembly-scanning:
 
 ### Why two entity interfaces (ILSCoreEntityBase and ILSCoreEntity)
 
-`ILSCoreEntityBase` provides the absolute minimum contract (just `Id`). `ILSCoreEntity` extends it with audit and soft-delete fields. This separation allows:
-
-- Other parts of the framework to work with any entity that has an `Id`, without requiring audit fields.
-- Future entity types that do not need soft-delete or audit tracking (though the current `LSCoreRepositoryBase` requires `LSCoreEntity`).
+`ILSCoreEntityBase` provides the absolute minimum contract (just `Id`). `ILSCoreEntity` extends it with audit and soft-delete fields. The intent is to let code work with any entity that has an `Id` without requiring audit fields. In practice nothing in `src/` consumes `ILSCoreEntityBase` today -- `LSCoreRepositoryBase` requires `LSCoreEntity` and `LSCoreEntityMap` requires `ILSCoreEntity` -- so it is an extension point for consumers rather than something the framework relies on.
 
 ---
 
@@ -466,8 +475,10 @@ To add a method available to all repositories, you have two options:
 **Option B: Create an intermediate base class** -- does not require framework changes:
 
 ```csharp
-public abstract class AppRepositoryBase<TEntity>(ILSCoreDbContext dbContext)
-    : LSCoreRepositoryBase<TEntity>(dbContext)
+public abstract class AppRepositoryBase<TEntity>(
+    ILSCoreDbContext dbContext,
+    ILSCoreCurrentUserProvider? currentUser = null
+) : LSCoreRepositoryBase<TEntity>(dbContext, currentUser)
     where TEntity : LSCoreEntity
 {
     public virtual int Count()
@@ -482,7 +493,9 @@ public abstract class AppRepositoryBase<TEntity>(ILSCoreDbContext dbContext)
 }
 ```
 
-Then derive your repositories from `AppRepositoryBase<T>` instead of `LSCoreRepositoryBase<T>`.
+Then derive your repositories from `AppRepositoryBase<T>` instead of `LSCoreRepositoryBase<T>`. Forward the optional constructor parameters, or the audit `*By` stamping is silently lost.
+
+Every public member of `LSCoreRepositoryBase` is `virtual`, and so are the `UtcNow` and `CurrentUserId` seams, so behaviour can also be changed per repository by overriding. `GetForDelete` is private, though: changing how deletes resolve ids means overriding the id-based `SoftDelete`/`HardDelete` overloads.
 
 ### Adding async support
 
@@ -503,7 +516,7 @@ public class AppEntity : LSCoreEntity
 }
 ```
 
-Then extend `LSCoreEntityMap<T>` to map the additional field by default, and have your repositories constrain to `AppEntity` instead of `LSCoreEntity`.
+Have your repositories constrain to `AppEntity` instead of `LSCoreEntity`. Mapping the extra field by default is awkward: `LSCoreEntityMap<T>.Map` is not virtual and `MapDefaultFields` is private, so the only hook is `Mapper`. An intermediate `AppEntityMap<T> : LSCoreEntityMap<T> where T : AppEntity` has to implement `Mapper` itself (mapping `TenantId`, then invoking a new abstract member for the entity-specific part).
 
 ### Adding global query filters
 
@@ -519,4 +532,4 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 }
 ```
 
-Note that `LSCoreRepositoryBase` already filters on `IsActive` in its read methods, so adding a global query filter would create a double filter. If you use global query filters, consider overriding the read methods to remove the manual `IsActive` check.
+Note that `LSCoreRepositoryBase` already filters on `IsActive` in its read methods, so adding a global query filter would create a (harmless) double filter in reads. The real side effect is on deletes: `GetForDelete` queries the same `DbSet`, so with an `IsActive` filter it no longer sees soft-deleted rows. Soft-deleting an already deleted id then throws `LSCoreNotFoundException` instead of being a no-op, and `HardDelete` by id can no longer purge soft-deleted rows. Use `IgnoreQueryFilters()` in overrides if that matters.

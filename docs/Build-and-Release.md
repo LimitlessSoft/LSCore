@@ -18,7 +18,9 @@ It does **not** pack anything: packages are produced one project at a time by th
 (see [NuGet Packaging](#nuget-packaging)). CI's **Build and test** job builds the whole
 `LSCore.sln`, which covers everything `LSCore.Build` misses.
 
-The project itself contains no source code (no `.cs` files). It is purely a `.csproj` with project references.
+The project itself contains no source code (no `.cs` files). It is purely a `.csproj` with project
+references. The `README.md` next to it still describes packing the build output with `tar`; nothing
+in CI or the release scripts does that, so treat it as a leftover.
 
 ### Referenced Projects
 
@@ -70,6 +72,9 @@ A Node.js tool that bumps the `<Version>` element in every `.csproj` file under 
    - **Major bump** (`--upgrade-major` flag): increments the first segment and resets the rest (`10.0.0` becomes `11.0.0`). The major tracks the targeted .NET version, so a major bump is never routine -- see [Major Releases](#major-releases).
 3. Recursively finds every `.csproj` file under the top-level `src/` directories whose name contains `LSCore` (so `src/SampleApps` is skipped and `LSCore.Build` is included).
 4. Parses each `.csproj` as XML, sets `Project.PropertyGroup.Version` to the new version, and writes it back.
+   A csproj that fails to parse or write is logged (`Error processing ...`) and **skipped** -- the
+   run carries on and still commits. That is why the release verifies every csproj afterwards (see
+   [step 1](#1-bump-the-version)).
 5. Updates `version-upgrade.config` with the new version.
 6. Runs `version-upgrade.sh`, which:
    - Stages all changes under the repository root (`git add ../../.`).
@@ -78,7 +83,9 @@ A Node.js tool that bumps the `<Version>` element in every `.csproj` file under 
 ### Running the Tool
 
 Must be run from inside `tools/version-upgrade` (paths are resolved relative to the cwd) and from a
-clean tree. A fresh worktree gets `node_modules` copied in by `new-worktree.sh`.
+clean tree. `node_modules` is gitignored: `new-worktree.sh` copies it from the main checkout if it
+is there, otherwise runs `npm install`, and only warns if neither Node's `npm` nor a copy is
+available -- in that case run `npm install` yourself.
 
 ```bash
 cd tools/version-upgrade
@@ -184,9 +191,15 @@ bash .claude/skills/release/scripts/preflight.sh advance/X.Y.Z
 
 It moves the checkout onto that advance branch and fast-forwards it to `origin` first, so every
 check runs against the commit the release will actually contain rather than a stale local copy.
-The switch happens only from a clean tree. It then verifies that the solution builds, that the
-config version matches the branch name, and that packable projects and publish jobs are still 1:1 --
-a project with pack metadata but no workflow job would silently never ship.
+The switch happens only from a clean tree, so a dirty tree fails immediately. It then verifies that
+the solution builds, that the branch version is the next patch or next minor after the config
+version (anything else, such as a major, is only a warning), and that packable projects and publish
+jobs are still 1:1 -- a project with pack metadata but no workflow job would silently never ship.
+
+It stops rather than guessing if the advance branch is checked out in another worktree -- run it
+from that worktree instead, which is normally the main checkout -- or if the branch has local
+commits that are not on `origin`. Because it leaves the checkout on the advance branch, the bump
+worktree created next is cut from the right base.
 
 ### 1. Bump the version
 
@@ -202,12 +215,15 @@ cd tools/version-upgrade && node version-upgrade.js
 Verify, then land it on the advance branch like any other change:
 
 ```bash
-git show --stat HEAD                     # only csprojs and the config
+git show --stat HEAD | head -5           # only csprojs and the config
+grep -c "<Version>X.Y.Z</Version>" $(git ls-files 'src/**/*.csproj') | grep -c ':1$'
 git push -u origin feature/version-bump-X.Y.Z
 gh pr create --base advance/X.Y.Z --head feature/version-bump-X.Y.Z --title "Version upgrade to X.Y.Z"
 ```
 
-Nothing publishes yet -- this PR targets the advance branch.
+The `grep` should count every non-sample csproj under `src/` (29 today: the 28 packages plus
+`LSCore.Build`); a lower number means the bumper skipped one. Merge the PR once **Build and test**
+and **Format** are green. Nothing publishes yet -- this PR targets the advance branch.
 
 ### 2. Merge to main
 
@@ -216,8 +232,10 @@ git checkout advance/X.Y.Z && git pull
 gh pr create --base main --head advance/X.Y.Z --title "Release X.Y.Z"
 ```
 
-Merging *this* PR is what publishes. Confirm the bump commit is in it first; the protection on
-`advance/*` does not extend to `main`, which takes the release merge directly.
+Merging *this* PR is what publishes. Confirm the bump commit is in it first. The `advance/*`
+ruleset does not apply to `main`: `main` has its own classic branch protection, which requires a
+pull request with one approving review but **no status checks**, does not apply to admins, and
+grants one maintainer a bypass. Nothing on `main` re-checks the build before the publish jobs run.
 
 ### 3. Watch the publish
 
@@ -253,7 +271,8 @@ bash .claude/skills/release/scripts/release-notes.sh X.Y.Z            # preview
 bash .claude/skills/release/scripts/release-notes.sh X.Y.Z --apply    # write both
 ```
 
-See [Release notes](#release-notes).
+Run `--apply` only after the release and the discussion exist; otherwise it warns and skips the
+missing one. See [Release notes](#release-notes).
 
 ### 5. Refresh the public docs
 
@@ -268,9 +287,11 @@ bash .claude/skills/release/scripts/sync-public-docs.sh X.Y.Z            # show 
 bash .claude/skills/release/scripts/sync-public-docs.sh X.Y.Z --apply --push
 ```
 
-It clones `LSCore-docs`, rewrites the prose and prints the diff. Without `--apply` it writes
-nothing, so the diff is reviewed before the site moves; `--push` republishes, and Pages rebuilds
-from the default branch. See [Public docs sweep](#public-docs-sweep).
+It clones `LSCore-docs` into a temporary directory, rewrites the prose under `docs/` and prints
+the diff. Without `--apply` it writes nothing, so the diff is reviewed before the site moves.
+`--apply` commits in the clone; `--push` also pushes, and Pages rebuilds from the default branch
+(`--apply` alone leaves the clone in place and prints its path). `--repo <path>` sweeps an existing
+clone instead. See [Public docs sweep](#public-docs-sweep).
 
 ### 6. Open the next advance branch
 
@@ -342,9 +363,13 @@ Entries are grouped **Features / Fixes / Internal**, sorted by PR number, with a
 label view and a `compare` changelog. Grouping is decided per pull request, in order:
 
 1. an `internal` label on the PR forces it into Internal;
-2. a branch named for test, CI, skill or release plumbing is Internal;
+2. a branch named for test, CI, skill or release plumbing is Internal (`feature/test-*`,
+   `feature/tests-*`, `feature/ci-*`, `feature/release-*`, `feature/advance-*`, or any branch
+   containing `skill`);
 3. otherwise it is consumer-facing only if it touched a publishable project (`src/LSCore*`) --
    changes confined to `src/SampleApps`, `tests/` or `.github/` are not.
+
+A consumer-facing PR whose branch is `bugfix/*` goes under Fixes; every other one under Features.
 
 Both signals are needed because neither is sufficient alone. The .NET 10 upgrade (#221) touched
 **only csprojs**, so a rule keyed on changed `.cs` files would have hidden the single most
@@ -352,9 +377,17 @@ consumer-visible change of the release; the CI pull request (#205) touched **nin
 under `src/LSCore*`, so a rule keyed on paths alone filed test scaffolding under Features.
 
 When a pull request still lands in the wrong group, label it `internal` rather than editing the
-notes by hand -- a later run overwrites hand edits.
+notes by hand -- a later run overwrites hand edits. The repository has no `internal` label yet;
+create it (`gh label create internal`) the first time it is needed.
 
-The version bump and the release merge are dropped; they are mechanics, not changes.
+The version bump (`feature/version-bump-*`) and the release merge (`advance/*`) are dropped; they
+are mechanics, not changes.
+
+A range with no merged pull requests (anything before the PR workflow) falls back to commit
+subjects under a single **Changes** heading. The script only replaces a discussion body that starts
+with `vX.Y.Z is released.` -- the one `release-discussion.sh` writes -- and leaves hand-written
+bodies alone. The footer links the label view only if that version's label exists, and the
+`compare` changelog only if there is a previous tag.
 
 ---
 
@@ -406,15 +439,19 @@ advance branch:
 
 - retarget `<TargetFramework>` in every `.csproj` under `src/` and in `tests/Directory.Build.props`;
 - move the `Microsoft.*` packages onto the matching wave and refresh the third-party ones;
-- bump `dotnet-version` in every workflow under `.github/workflows/`, and the base image tags in
-  the sample app Dockerfiles;
+- bump `dotnet-version` in every workflow under `.github/workflows/` (all three install the SDK),
+  and the base image tags in the sample app Dockerfiles;
+- update the pinned versions in `expectedDependencies` in
+  `tests/LSCore.Architecture.Tests/DependencyContractTests.cs` to match the refreshed packages;
 - re-approve `tests/LSCore.Architecture.Tests/ApprovedApi/*.verified.txt` if the framework or a
   dependency moved the public surface;
 - call out the consumer-visible breaks in the release notes.
 
 The architecture tests enforce most of this: they fail if a `.csproj` is left on the old framework,
-if a runtime-aligned `Microsoft.*` package is off the target major, if a workflow installs the wrong
-SDK, or if a sample Dockerfile still names the old base image tag.
+if a `Microsoft.Extensions.*` or `Microsoft.EntityFrameworkCore*` package is off the target major
+(other `Microsoft.*` packages such as `Microsoft.AspNetCore.Authentication.JwtBearer` are not
+checked), if a workflow installs the wrong SDK, or if a sample Dockerfile still names the old base
+image tag.
 
 Never hand-edit `version-upgrade.config` to fake a major bump -- it corrupts the recorded version
 history, and hand-editing the csprojs instead publishes at the wrong version if one is missed.

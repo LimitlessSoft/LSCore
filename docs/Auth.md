@@ -12,7 +12,21 @@ LSCore.Auth.<Mechanism>.Domain            Business logic (managers, helpers)
 LSCore.Auth.<Mechanism>.DependencyInjection   Middleware, DI extensions
 ```
 
-All packages target .NET 10.0 and use `LSCore.Exceptions` for standardized error handling.
+The mechanisms are `Key`, `UserPass`, `Role` and `Permission`, all under `src/LSCore.Auth/`, plus the
+shared `LSCore.Auth.Contracts` (base attribute, base configuration, auth context, `LSCoreJwt`,
+claim constants) -- 12 packages in total. Exceptions to the pattern:
+
+- `Key` has **no Domain project**; its middleware and the internal `DummyLSCoreAuthKeyProvider`
+  live in `LSCore.Auth.Key.DependencyInjection`.
+- `LSCore.Auth.UserPass.DependencyInjection` does **not** reference `LSCore.Auth.UserPass.Domain`
+  (Role and Permission DI do reference their Domain). A consumer passing
+  `LSCoreAuthUserPassManager<T>` to `AddLSCoreAuthUserPass` has to reference the Domain package
+  as well.
+
+All packages target `net10.0`. The mechanism `Contracts` projects reference `LSCore.Exceptions`
+and the DI projects get it transitively; the shared `LSCore.Auth.Contracts` does not reference
+it. `LSCore.Auth.Contracts` has a `FrameworkReference` on `Microsoft.AspNetCore.App` because
+`LSCoreAuthConfiguration` derives from `AuthenticationSchemeOptions`.
 
 ---
 
@@ -52,6 +66,8 @@ Key implementation detail: The `ClaimsPrincipal` is set with `new ClaimsIdentity
 
 The provider is resolved per request from `context.RequestServices` (it is scoped), not injected into the middleware constructor. If nothing is registered the middleware throws an `InvalidOperationException` telling you to call `builder.AddLSCoreAuthKey<T>()`.
 
+"Should verify" is evaluated against the matched endpoint, so the middleware must run after routing. `WebApplication` adds `UseRouting()` at the start of the pipeline implicitly, but if an application calls `UseRouting()` explicitly *after* `UseLSCoreAuthKey()`, `GetEndpoint()` is `null`, `[LSCoreAuth]` is invisible and (unless `AuthAll` is set) every request passes unchecked with no error (pinned by `AuthKeyGatingTests.Invoke_leaves_an_attributed_endpoint_unguarded_when_registered_before_routing`). The same applies to the UserPass, Role and Permission middlewares. Because `LSCoreAuthRoleAttribute<TRole>` and `LSCoreAuthPermissionAttribute<TPermission>` derive from `LSCoreAuthAttribute`, an endpoint carrying only a role or permission attribute also counts as "should verify" for the Key and UserPass middlewares.
+
 Ordering with UserPass: `UseLSCoreAuthKey()` normally runs **before** `UseLSCoreAuthUserPass<T>()`, which is where `UseAuthentication()` is called. At that point the bearer token has not been read yet, so a request carrying only a JWT looks unauthenticated to the Key middleware and is rejected if `BreakOnFailedAuth` is `true`. That is why the `AuthCombined` sample sets `BreakOnFailedAuth = false` on the key configuration. (Calling `app.UseAuthentication()` before `UseLSCoreAuthKey()` also works: the Key middleware then sees the JWT principal and skips itself.)
 
 ### UserPass Auth Middleware (`LSCoreAuthUserPassMiddleware<TAuthEntityIdentifier>`)
@@ -63,21 +79,33 @@ Request arrives (JWT already validated by ASP.NET auth)
     |
     +-- Should verify? (AuthAll == true OR endpoint has LSCoreAuthAttribute)
     |
-    +-- BreakOnFailedAuth AND shouldVerify AND NOT authenticated?
+    +-- BreakOnFailedAuth AND shouldVerify AND Identity.IsAuthenticated == false?
     |       YES --> throw LSCoreUnauthenticatedException
+    |
+    +-- Get LSCoreAuthContextEntity<TAuthEntityIdentifier> from DI (GetRequiredService)
     |
     +-- Is identity authenticated with type "AuthenticationTypes.Federation"?
     |       YES --> Read LSCoreAuthClaims.Identifier ("ls:identifier") from claims
     |               |
     |               +-- missing or blank --> leave the auth context empty
     |               +-- Convert string claim to TAuthEntityIdentifier via TypeDescriptor
+    |               |     (conversion errors are not caught -- see below)
     |               +-- Set authContextEntity.Identifier = converted value
     |               +-- Set authContextEntity.Type = LSCoreAuthEntityType.User
     |
     +-- call next(context)
 ```
 
-Key implementation detail: The middleware checks for `AuthenticationType: "AuthenticationTypes.Federation"` specifically. This is the authentication type set by the JWT Bearer handler when it successfully validates a token. The middleware does not check `ls:token_type` itself; refresh tokens are already rejected by the bearer handler (see [Token Validation](#token-validation)).
+Known warts, each pinned by `tests/LSCore.Auth.UserPass.Tests/MiddlewareTests.cs`:
+
+- A claim that does not convert to `TAuthEntityIdentifier` (e.g. a token minted for a `string`
+  identifier read as `long`), or an identifier type without a `TypeConverter`, throws out of the
+  middleware and is answered with **500**, not 401.
+- A converter that returns `null` assigns `Identifier = null` and `Type = User`; the auth context
+  stays unauthenticated while the bearer handler considers the request authenticated, and
+  nothing is logged.
+
+Key implementation detail: The middleware checks for `AuthenticationType: "AuthenticationTypes.Federation"` specifically. This is the default identity type the IdentityModel token handler (used by the JWT Bearer handler) assigns to a successfully validated token; see [Authentication Type String](#authentication-type-string). The middleware does not check `ls:token_type` itself; refresh tokens are already rejected by the bearer handler (see [Token Validation](#token-validation)).
 
 ### Role Auth Middleware (`LSCoreAuthRoleMiddleware<TAuthEntityIdentifier, TRole>`)
 
@@ -123,6 +151,8 @@ Request arrives
     +-- call next(context)
 ```
 
+Both middlewares read the attribute with `GetMetadata<T>()`, which returns only the closest attribute of that exact closed generic type: an attribute declared with a different enum than the middleware's `TRole`/`TPermission` is ignored, and an action-level attribute replaces (does not combine with) a controller-level one.
+
 `LSCoreAuthContextEntity<T>` is registered only by `AddLSCoreAuthUserPass`, so the Role and Permission middlewares require the UserPass module to be registered as well; without it `GetRequiredService` throws on the first guarded request. The "type == Key" bypass in both middlewares is effectively unreachable out of the box -- see [Auth Context Propagation](#auth-context-propagation).
 
 `LSCoreAuthPermissionAttribute<TPermission>` has two constructors, `(params TPermission[] permissions)` and `(bool requireAll, params TPermission[] permissions)`; `RequireAll` defaults to `true`, and an empty permission list throws `ArgumentException` when the attribute is constructed. `LSCoreAuthRoleAttribute<TRole>(params TRole[] roles)` has no such guard, but an empty role list never matches (see below), so such an endpoint always answers 403.
@@ -149,8 +179,9 @@ Both tokens are signed with the same key, so two things separate them:
 | Accepted as a bearer credential | yes | **no** |
 | Accepted by `Refresh()` | no | yes |
 
-The claim name and its values are constants in `LSCore.Auth.Contracts`:
-`LSCoreAuthClaims.TokenType`, `LSCoreAuthTokenTypes.Access` / `.Refresh`.
+The claim name and its values are constants in the `LSCore.Auth.Contracts` package, namespace
+`LSCore.Auth.Contracts.Constants`: `LSCoreAuthClaims.TokenType`, `LSCoreAuthTokenTypes.Access` /
+`.Refresh`.
 
 ### Token Creation (in `LSCoreAuthUserPassManager<TEntityIdentifier>`)
 
@@ -162,7 +193,11 @@ The claim name and its values are constants in `LSCore.Auth.Contracts`:
    - `jti` (JWT ID) -- `Guid.NewGuid().ToString()` for uniqueness
    - `ls:identifier` -- Custom claim containing the entity identifier (used by middleware to populate auth context)
    - `ls:token_type` -- `access` or `refresh`, see above
-3. **Expiration**: `DateTime.Now.Add(expirationInterval)` -- uses local time, not UTC.
+3. **Expiration**: `DateTime.Now.Add(expirationInterval)` -- local time, which `JwtSecurityToken`
+   converts with `ToUniversalTime()` when writing `exp`. That conversion uses the UTC offset in
+   force at the *expiry* instant, so a lifetime that spans a daylight-saving transition comes out
+   an hour longer or shorter than configured (pinned as a wart by
+   `TokenLifetimeTests.Token_lifetime_drifts_by_the_change_in_local_utc_offset`).
 4. **Issuer**: From `LSCoreAuthUserPassConfiguration`. **Audience**: passed per token type.
 
 The `JwtSecurityTokenHandler.WriteToken()` serializes the token. `GenerateJwt` and `IssueTokens` are private; the public surface of the manager is `Authenticate`, `Refresh` and `RevokeRefreshToken` (`ILSCoreAuthUserPassManager<TEntityIdentifier>`).
@@ -295,7 +330,7 @@ public static string HashPassword(
 
 An overload takes the configuration instead and uses its `PasswordHashWorkFactor`. The work factor is validated against BCrypt's accepted range (4-31) and an out-of-range value throws `ArgumentOutOfRangeException`.
 
-Until 9.1.5 the work factor was `Random.Shared.Next(8, 12)`. That was wrong on two counts: 8 is below the commonly recommended minimum of 12, and randomising the cost only made login latency unpredictable -- the per-hash salt already supplies all the randomness BCrypt needs. Raising the default is not a breaking change, because BCrypt encodes the cost inside the hash, so hashes written at 8-11 keep verifying.
+Up to and including 9.1.5 the work factor was `Random.Shared.Next(8, 12)`. That was wrong on two counts: 8 is below the commonly recommended minimum of 12, and randomising the cost only made login latency unpredictable -- the per-hash salt already supplies all the randomness BCrypt needs. 10.0.0 fixed it. Raising the default is not a breaking change, because BCrypt encodes the cost inside the hash, so hashes written at 8-11 keep verifying.
 
 #### Enhanced vs. plain BCrypt hashes
 
@@ -377,7 +412,7 @@ Logic:
 3. Available to all downstream middleware and handlers via DI.
 4. The `Type` field distinguishes between `LSCoreAuthEntityType.User` and `LSCoreAuthEntityType.Key`.
 
-`IsAuthenticated` is `true` only once both `Type` and `Identifier` have been assigned. Assignment of the identifier is tracked explicitly rather than inferred from `Identifier != null`, because that check is always true for value-type identifiers such as `long` or `Guid`. `NotAuthenticated` is its negation.
+`IsAuthenticated` is `true` only once `Type` is non-null and `Identifier` has been assigned a non-null value (assigning `null` resets it). Assignment of the identifier is tracked explicitly rather than inferred from `Identifier != null`, because that check is always true for value-type identifiers such as `long` or `Guid`. `NotAuthenticated` is its negation.
 
 The Key middleware does **not** populate `LSCoreAuthContextEntity`; it only sets `context.User`. Nothing in LSCore ever assigns `LSCoreAuthEntityType.Key`. With Key and UserPass both registered (Key first), a key-authenticated request therefore:
 
@@ -426,7 +461,16 @@ The auth system uses two exception types from `LSCore.Exceptions`:
 | `LSCoreUnauthenticatedException` | 401 Unauthorized | Missing or invalid credentials when `BreakOnFailedAuth` is true. Unauthenticated access to protected endpoints. |
 | `LSCoreForbiddenException` | 403 Forbidden | Password mismatch during authentication. Role check failure. Permission check failure. User not found during auth. Refresh token that is invalid, expired, not of type `refresh`, or not the one currently persisted for the entity (rotated or revoked). |
 
-These exceptions are handled by `LSCoreExceptionsHandleMiddleware` (from `LSCore.Exceptions.DependencyInjection`), which should be registered in the pipeline to convert them into appropriate HTTP responses.
+These exceptions are handled by `LSCoreExceptionsHandleMiddleware` (from `LSCore.Exceptions.DependencyInjection`, registered with `app.UseLSCoreExceptionsHandler()`), which must run before the auth middlewares to convert them into HTTP responses; see [Exceptions](Exceptions.md).
+
+Other exceptions the auth packages throw, which are *not* mapped to 4xx:
+
+| Exception | Where | Effect |
+|-----------|-------|--------|
+| `ArgumentException` | `AddLSCoreAuthUserPass` (short key, blank issuer/audience); `LSCoreAuthPermissionAttribute` constructor (no permissions) | Startup / attribute construction failure |
+| `ArgumentOutOfRangeException` | `LSCoreAuthUserPassHelpers.HashPassword` (work factor outside 4-31) | Thrown to the caller |
+| `InvalidOperationException` | Key middleware when no `ILSCoreAuthKeyProvider` is registered | 500 |
+| `TypeConverter` exceptions | UserPass middleware when `ls:identifier` does not convert | 500 (see [above](#userpass-auth-middleware-lscoreauthuserpassmiddlewaretauthentityidentifier)) |
 
 ---
 
@@ -500,13 +544,14 @@ Reference the Contracts project, Domain project, and `Microsoft.AspNetCore.App` 
 - Use endpoint metadata (`context.GetEndpoint()?.Metadata.GetMetadata<TAttribute>()`) to detect attributes.
 - Provide both a "default manager" overload and a "custom manager" overload in the DI extensions (as Role and Permission do).
 
-### 5. Package metadata
+### 5. Package metadata and registration
 
-Set the `.csproj` with:
-- `TargetFramework`: `net10.0`
-- `Version`: Match the current LSCore version
-- `RepositoryUrl`: `https://github.com/LimitlessSoft/LSCore`
-- Include `LICENSE` and `README.md` (both from `src/`) in the package
+Each new project is a new published package. Follow [Contributing: How to Add a New Module](Contributing.md#how-to-add-a-new-module)
+for the `.csproj` metadata (`net10.0`, the shared version, `RepositoryUrl`, `LICENSE`/`README.md`
+from `src/`, and a `<Description>`, which is what marks a project as publishable), the
+`LSCore.Build` reference, the pack job in `.github/workflows/pack-and-publish-nuget.yml`, and the
+architecture-test registration (`ApprovedApi/*.verified.txt` snapshot, `DependencyContractTests`
+table).
 
 ---
 
@@ -516,8 +561,8 @@ Set the `.csproj` with:
 
 The `LSCoreAuthKeyConfiguration.ValidKeys` property and the non-generic `AddLSCoreAuthKey(configuration)` overload are marked `[Obsolete]`. They exist for backward compatibility with code that passed API keys via configuration rather than implementing `ILSCoreAuthKeyProvider`.
 
-When `ValidKeys` is set, the middleware checks it *instead of* calling the provider. The obsolete registration path registers the internal `DummyLSCoreAuthKeyProvider`, which always returns `false`, so if `ValidKeys` is left `null` on that path every key is rejected. The supported overloads are `AddLSCoreAuthKey<TProvider>()` (default configuration) and `AddLSCoreAuthKey<TProvider>(configuration)`. The `AuthCombined` sample still uses the obsolete path.
+When `ValidKeys` is set, the middleware checks it *instead of* calling the provider. The obsolete registration path registers the internal `DummyLSCoreAuthKeyProvider`, which always returns `false`, so if `ValidKeys` is left `null` on that path every key is rejected. The supported overloads are `AddLSCoreAuthKey<TProvider>()` (default configuration) and `AddLSCoreAuthKey<TProvider>(configuration)`. The `Sample.AuthKey.Api` and `AuthCombined` samples still use the obsolete path.
 
 ### Authentication Type String
 
-The UserPass middleware checks for `AuthenticationType: "AuthenticationTypes.Federation"`. This is the authentication type string used by the JWT Bearer handler in ASP.NET Core. If this string changes in future ASP.NET versions, the middleware would need updating.
+The UserPass middleware checks for `AuthenticationType: "AuthenticationTypes.Federation"`. This is the default `ClaimsIdentity` authentication type the Microsoft.IdentityModel token handlers assign when `TokenValidationParameters.AuthenticationType` is not set (LSCore does not set it). If that default changes in a future IdentityModel version, or a consumer sets `AuthenticationType` on the bearer options, the auth context silently stops being populated.

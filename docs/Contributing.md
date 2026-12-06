@@ -9,7 +9,8 @@ This guide covers everything needed to set up a development environment, underst
 ### Prerequisites
 
 - **.NET 10.0 SDK** -- all projects target `net10.0`
-- **Node.js** -- required for the version-upgrade tool (`tools/version-upgrade/`)
+- **Node.js** and **npm** -- required for the version-upgrade tool (`tools/version-upgrade/`)
+- **Python 3** -- only for the mutation-testing script (`tests/mutation/run-mutation-tests.py`)
 - **CSharpier 1.3.0** as a global dotnet tool (`dotnet tool install --global csharpier --version 1.3.0`) -- the version CI pins
 - An IDE with .NET 10 support -- **Visual Studio 2026**, **JetBrains Rider** or **VS Code with C# Dev Kit**
 - **Git**, and the **GitHub CLI** (`gh`) for opening PRs and the release scripts
@@ -43,8 +44,10 @@ This guide covers everything needed to set up a development environment, underst
 ### Working in a Worktree
 
 Maintainers working in the main repository never edit, build or test in the main checkout. Every
-task starts by creating a worktree, which cuts a new branch off the current `advance/*` branch and
-sets up the gitignored bits (the version-upgrade tool's `node_modules`):
+task starts by creating a worktree, which cuts a new branch off `origin/advance/<current>` (the
+advance branch the main checkout is on, else the highest one on `origin`), creates it without an
+upstream so a bare `git push` cannot target the advance branch, and sets up the gitignored bits
+(the version-upgrade tool's `node_modules`, copied from the main checkout or `npm install`ed):
 
 ```bash
 sh .claude/skills/worktree/scripts/new-worktree.sh feature/<topic>
@@ -92,7 +95,10 @@ LSCore uses a structured branching model based on advance branches:
    ```
 
 5. Make your changes, commit, and push. Commit subjects are short (50 characters or less),
-   imperative and without a trailing period; see `.claude/skills/commit/SKILL.md`.
+   imperative and without a trailing period. A body explains the *why* for behaviour changes;
+   breaking changes name the version that carries them (`Breaking (10.0.0): ...`). Commits carry
+   no tool attribution trailers (`Co-Authored-By: Claude ...`, `Generated with ...`). See
+   `.claude/skills/commit/SKILL.md`.
 
 6. Open a Pull Request targeting `advance/X.X.X` (not `main`).
 
@@ -144,7 +150,7 @@ indentation by hand.
 - **File-scoped namespaces** used throughout (e.g., `namespace LSCore.Validation.Contracts;`).
 - **Primary constructors** used where applicable (C# 12 feature).
 - **One type per file**, named after the type.
-- **Extension methods** usually placed in a class named `Extensions` within the module's namespace (a few predate this: `HostApplicationBuilderExtensions` in `LSCore.DependencyInjection`, `WebApplicationBuilderExtensions` in `LSCore.ApiClient.Rest.DependencyInjection`, `LSCoreExtensions` in `LSCore.Repository`).
+- **Extension methods** usually placed in a class named `Extensions` within the module's namespace (a few don't follow this: `HostApplicationBuilderExtensions` in `LSCore.DependencyInjection`, `WebApplicationBuilderExtensions` in `LSCore.ApiClient.Rest.DependencyInjection`, `HttpClientExtensions` in `LSCore.ApiClient.Rest`, `LSCoreExtensions` in `LSCore.Repository`, `QueryableExtensions` in `LSCore.SortAndPage.Contracts`, `EnumExtensions` in `LSCore.Common.Extensions`).
 - The abbreviation `LS` is declared as acceptable in `LSCore.sln.DotSettings` for ReSharper/Rider.
 
 ---
@@ -258,6 +264,13 @@ public static class Extensions
 }
 ```
 
+The architecture tests hold DI packages to this shape: every public extension method on
+`WebApplicationBuilder`, `IHostApplicationBuilder`, `WebApplication`, `IHost` or `ILoggingBuilder`
+must start with `Add` or `Use`, and every `*.DependencyInjection` package must expose at least one
+`AddLSCore*` or `UseLSCore*` method. Register the module's services explicitly here -- the
+`LSCore.DependencyInjection` convention scanner only scans the consuming application's assemblies,
+not LSCore's own.
+
 ### 7. Add to Solution
 
 ```bash
@@ -267,7 +280,8 @@ dotnet sln LSCore.sln add src/LSCore.Cache/LSCore.Cache.Domain/LSCore.Cache.Doma
 
 ### 8. Add to Build Project
 
-Add project references to `src/LSCore.Build/LSCore.Build.csproj`:
+Add project references to `src/LSCore.Build/LSCore.Build.csproj` (the architecture tests fail if
+a publishable project is neither referenced nor reached transitively from it):
 
 ```xml
 <ProjectReference Include="..\LSCore.Cache\LSCore.Cache.Contracts\LSCore.Cache.Contracts.csproj"/>
@@ -283,11 +297,16 @@ Add pack-and-publish jobs for each new package in `.github/workflows/pack-and-pu
 `tests/LSCore.Architecture.Tests` pins the shape of every published package, and will fail until
 the new ones are added:
 
-- **Public API approval** -- add a `[Fact]` per package to `PublicApiApprovalTests.cs`, run the
-  tests, and copy each generated `ApprovedApi/<Package>.received.txt` over (i.e. rename it to)
-  `ApprovedApi/<Package>.verified.txt`. Commit the `.verified.txt` files in the same PR.
-- **Dependencies** -- add each package and its NuGet dependencies to `expectedDependencies` in
-  `DependencyContractTests.cs`.
+- **Assembly loading** -- add a `<ProjectReference>` to each new package in
+  `tests/LSCore.TestKit/LSCore.TestKit.csproj`. The suite loads every publishable project's
+  assembly by name from the test output, and TestKit is what puts them there.
+- **Public API approval** -- add a `[Fact]` per package to `PublicApiApprovalTests.cs`, named after
+  the package with dots replaced by underscores (`LSCore_Cache_Contracts`) -- that name is how
+  `Every_published_package_has_an_approval_test` finds it. Run the tests, and copy each generated
+  `ApprovedApi/<Package>.received.txt` over (i.e. rename it to) `ApprovedApi/<Package>.verified.txt`.
+  Commit the `.verified.txt` files in the same PR.
+- **Dependencies** -- add each package and its NuGet dependencies, with their exact versions, to
+  `expectedDependencies` in `DependencyContractTests.cs`.
 
 The same suite also enforces the layering rules, namespace-matches-assembly, middleware naming and
 location, a single version and target framework across every project, and the pack metadata
@@ -324,20 +343,23 @@ in the `LSCore-docs` repository -- see [Updating the Documentation](#updating-th
 
 2. Follow existing naming conventions in that project.
 
-3. If adding a new service class with an interface, follow the `I{ClassName}` convention so the DI scanner picks it up automatically.
+3. If adding a new service to a module, register it explicitly in the module's `AddLSCore*`
+   method. The `I{ClassName}` convention scanner in `LSCore.DependencyInjection` (transient,
+   non-generic, non-abstract classes) runs over the *consuming application's* assemblies, not over
+   LSCore's own, so it will not pick up a library service.
 
-4. If adding a new mapper, implement `ILSCoreMapper<TSource, TDestination>`. It will be auto-registered as a singleton.
+4. Mappers implementing `ILSCoreMapper<TSource, TDestination>` and validators extending
+   `LSCoreValidatorBase<TRequest>` are auto-registered as singletons by that same scanner -- in
+   consumer code (and the sample apps), not inside the library.
 
-5. If adding a new validator, extend `LSCoreValidatorBase<TRequest>`. It will be auto-registered as a singleton.
+5. Add tests in the module's `tests/LSCore.{Module}.Tests` project.
 
-6. Add tests in the module's `tests/LSCore.{Module}.Tests` project.
-
-7. If the public surface changed, re-approve the snapshot: copy the failing test's
+6. If the public surface changed, re-approve the snapshot: copy the failing test's
    `tests/LSCore.Architecture.Tests/ApprovedApi/<Package>.received.txt` over the matching
    `.verified.txt` **in the same PR**, so the API change is reviewable in the diff. A snapshot
    change you did not intend is a breaking change to a published package.
 
-8. Update or create a sample app to demonstrate the new feature.
+7. Update or create a sample app to demonstrate the new feature.
 
 ---
 
@@ -398,7 +420,8 @@ NSubstitute. In CI:
    sh .claude/skills/open-pr/scripts/link-issues.sh <pr-number> <issue-number>...
    ```
 
-7. Wait for the **Build and test** and **Format** checks and maintainer review.
+7. Wait for the **Build and test** and **Format** checks -- the `advance/*` ruleset requires both
+   to pass before merging. It does not require an approving review.
 
 `.claude/skills/open-pr/SKILL.md` is the full procedure.
 
@@ -443,7 +466,8 @@ The tool will:
 - Always run from within the `tools/version-upgrade/` directory.
 - Only maintainers should run version upgrades, from a clean tree -- the script stages the whole repository.
 - The bump is made on its own `feature/version-bump-X.Y.Z` branch and lands on the advance branch through a PR like any other change; see [Build and Release](Build-and-Release.md#1-bump-the-version).
-- The tool scans only projects under `src/` whose directory name starts with `LSCore`.
+- The tool scans only projects under top-level `src/` directories whose name contains `LSCore`
+  (every package, plus `LSCore.Build`).
 - Sample app projects are not versioned by this tool.
 
 ---

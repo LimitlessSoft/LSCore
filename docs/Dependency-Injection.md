@@ -28,14 +28,14 @@ public static void AddLSCoreDependencyInjection(
 
 **Parameters:**
 
-- `projectRootName` -- The assembly-name prefix of the consuming project. The scanner keeps the `.dll` files from the application base directory whose assembly name starts with this value (`string.StartsWith`). For a DDD-structured project with assemblies like `MyProject.Api`, `MyProject.Contracts`, and `MyProject.Domain`, pass `"MyProject"`. An empty string matches every assembly; `null` throws.
+- `projectRootName` -- The assembly-name prefix of the consuming project. The scanner keeps the `.dll` files from the application base directory whose assembly name starts with this value (`string.StartsWith`). For a DDD-structured project with assemblies like `MyProject.Api`, `MyProject.Contracts`, and `MyProject.Domain`, pass `"MyProject"`. An empty string matches every assembly; `null` throws `ArgumentNullException` -- lazily, when the default prefix predicate is first evaluated, so not at all if the options callback replaces the predicate.
 - `options` -- Optional callback to customize scanning behavior.
 
 **What happens at registration time:**
 
 1. The calling assembly is added to the scan list (unless disabled).
 2. Every `.dll` file in `AppDomain.CurrentDomain.BaseDirectory` is loaded with `Assembly.LoadFrom` -- **before** any filtering. Those whose assembly name matches the `projectRootName` prefix (or the custom predicate) are added to the scan list. Load failures are not caught, so a single unmanaged or truncated `.dll` in the output directory throws (`BadImageFormatException`) at startup even if the predicate would have rejected it.
-3. Every type in the collected assemblies (deduplicated with `Distinct()`) is evaluated against three convention sets (all enabled by default). A type can match more than one convention and is then registered once per match:
+3. Every type in the collected assemblies (deduplicated with `Distinct()`) is enumerated with `Assembly.GetTypes()` -- also unguarded, so an assembly with an unresolvable dependency throws `ReflectionTypeLoadException` -- and evaluated against three convention sets (all enabled by default). A type can match more than one convention and is then registered once per match:
    - Default conventions
    - LSCore mapper conventions
    - LSCore validator conventions

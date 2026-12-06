@@ -7,38 +7,28 @@ This document describes the high-level architecture, module structure, and desig
 ## High-Level Architecture
 
 ```
-+-----------------------------------------------------------------------+
-|                         Consumer Application                          |
-|  (e.g. Sample.AuthUserPass.Api, Sample.Mapper.Api, your own app)     |
-+-----------------------------------------------------------------------+
-        |               |               |               |
-        v               v               v               v
-+---------------+ +-------------+ +-------------+ +-------------+
-| Auth          | | Validation  | | Mapper      | | SortAndPage |
-| .Key          | | .Domain     | | .Domain     | | .Domain     |
-| .UserPass     | | .Contracts  | | .Contracts  | | .Contracts  |
-| .Role         | +-------------+ +-------------+ +-------------+
-| .Permission   |       |               |
-+---------------+       v               v
-        |         +-------------------------------+
-        |         | LSCore.DependencyInjection    |
-        |         | (convention-based DI scanner) |
-        |         +-------------------------------+
-        |                       |
-        v                       v
-+---------------+ +-------------------------------+
-| LSCore        | | LSCore.Repository             |
-| .Exceptions   | | (+ .Contracts)                |
-| .DI           | +-------------------------------+
-+---------------+
+Consumer application (your own app, or one of src/SampleApps/*)
         |
         v
-+-----------------------------------------------------------------------+
-|  Cross-Cutting Concerns                                               |
-|  LSCore.Logging | LSCore.Common.Contracts | LSCore.Common.Extensions  |
-|  LSCore.ApiClient.Rest | LSCore.Build                                 |
-+-----------------------------------------------------------------------+
+Feature modules                                         also depend on
+  Auth.Key | Auth.UserPass | Auth.Role | Auth.Permission  --> LSCore.Auth.Contracts
+  ApiClient.Rest (+ .DependencyInjection)                 --> LSCore.Auth.Key.Contracts
+  Mapper | Validation                                     --> LSCore.DependencyInjection
+  SortAndPage | Repository                                    (convention-based DI scanner)
+        |
+        v
+Foundation
+  LSCore.Exceptions  <-- depended on by every feature module except Mapper
+  LSCore.Exceptions.DependencyInjection  (middleware the consumer adds)
+
+Standalone (no LSCore dependencies, no LSCore dependents)
+  LSCore.Logging | LSCore.Common.Contracts | LSCore.Common.Extensions
+
+Not shipped
+  LSCore.Build (release build aggregator)
 ```
+
+Read each arrow as "depends on". The per-project graph is below.
 
 ---
 
@@ -55,10 +45,14 @@ LSCore.Auth.Key.DI ------------> LSCore.Auth.Key.Contracts
 LSCore.Auth.Key.Contracts -----> LSCore.Auth.Contracts
                                  LSCore.Exceptions
 
-LSCore.Auth.UserPass.DI -------> LSCore.Auth.UserPass.Contracts
+LSCore.Auth.UserPass.DI -------> LSCore.Auth.UserPass.Contracts   (not Domain)
+                                 (NuGet: MS.AspNetCore.Authentication.JwtBearer)
 LSCore.Auth.UserPass.Domain ---> LSCore.Auth.UserPass.Contracts
+                                 (NuGet: BCrypt.Net-Next, MS.Extensions.Logging.Abstractions,
+                                  System.IdentityModel.Tokens.Jwt)
 LSCore.Auth.UserPass.Contracts > LSCore.Auth.Contracts
                                  LSCore.Exceptions
+                                 (NuGet: Microsoft.IdentityModel.Tokens)
 
 LSCore.Auth.Role.DI -----------> LSCore.Auth.Role.Contracts
                                  LSCore.Auth.Role.Domain
@@ -76,6 +70,7 @@ LSCore.Exceptions.DI ----------> LSCore.Exceptions
 
 LSCore.Mapper.Domain ----------> LSCore.Mapper.Contracts
                                  LSCore.DependencyInjection
+LSCore.Mapper.Contracts -------> (no dependencies)
 
 LSCore.SortAndPage.Domain -----> LSCore.SortAndPage.Contracts
                                  LSCore.Exceptions
@@ -85,6 +80,7 @@ LSCore.Validation.Domain ------> LSCore.Validation.Contracts
                                  LSCore.DependencyInjection
                                  LSCore.Exceptions
                                  (NuGet: FluentValidation, Newtonsoft.Json)
+LSCore.Validation.Contracts ---> (no dependencies)
 
 LSCore.Repository --------------> LSCore.Repository.Contracts
                                    LSCore.Exceptions
@@ -99,6 +95,10 @@ LSCore.Logging -----------------> (FrameworkRef: Microsoft.AspNetCore.App)
 LSCore.Exceptions --------------> (no dependencies)
 LSCore.Auth.Contracts ----------> (FrameworkRef: Microsoft.AspNetCore.App)
 ```
+
+Every `*.DependencyInjection` package except `LSCore.DependencyInjection` itself also carries a
+`FrameworkReference` to `Microsoft.AspNetCore.App`. `LSCore.Build` (not shipped) references 24 of
+the 28 packages directly; see [Build and Release](Build-and-Release.md).
 
 ---
 
@@ -128,7 +128,7 @@ Contracts ---------------> (external packages only, no LSCore project refs)
                             LSCore.Exceptions)
 ```
 
-The key principle: **Contracts never depend on Domain, and Domain never depends on DependencyInjection.** `tests/LSCore.Architecture.Tests` enforces both rules (along with an acyclic project graph and no references to sample apps), so a violation fails CI. This ensures that consuming applications can reference only the Contracts package to code against interfaces, then pull in Domain and DependencyInjection at the composition root.
+The key principle: **Contracts never depend on Domain or DependencyInjection, and Domain never depends on DependencyInjection.** The shared `LSCore.DependencyInjection` package is not a feature's DI layer and is exempt: `LSCore.Mapper.Domain` and `LSCore.Validation.Domain` depend on it. `tests/LSCore.Architecture.Tests` enforces both rules (along with an acyclic project graph and no references to sample apps), so a violation fails CI. This ensures that consuming applications can reference only the Contracts package to code against interfaces, then pull in Domain and DependencyInjection at the composition root.
 
 ### Example: Auth.Permission Module
 
@@ -145,7 +145,7 @@ LSCore.Auth.Permission.Contracts     <-- interfaces, attributes
 
 Some modules use only two layers:
 
-- **Contracts + Domain** (no DI layer): Mapper, SortAndPage, Validation. These register via the central `LSCore.DependencyInjection` scanner rather than their own DI package.
+- **Contracts + Domain** (no DI layer): Mapper, SortAndPage, Validation. Mapper and Validation register via the central `LSCore.DependencyInjection` scanner rather than their own DI package; SortAndPage needs no registration at all (plain extension methods on `IQueryable<T>`).
 - **Contracts + implementation** (implementation not suffixed `.Domain`): Repository -- `LSCore.Repository.Contracts` and `LSCore.Repository`.
 - **Contracts + DI** (no Domain): `LSCore.Auth.Key`.
 - **Single project** (no layers): `LSCore.Logging`, `LSCore.DependencyInjection`. These are foundational packages small enough not to need decomposition.
@@ -195,21 +195,21 @@ app.UseLSCoreAuthUserPass<Guid>();
 
 ### Exception Handling
 
-`LSCore.Exceptions` defines a hierarchy of exception types that map to HTTP status codes. The `LSCore.Exceptions.DependencyInjection` package provides middleware that catches these exceptions and translates them to HTTP responses automatically. This is used across all modules -- Auth, Repository, ApiClient, and Validation all throw LSCore exception types.
+`LSCore.Exceptions` defines a hierarchy of exception types that map to HTTP status codes. The `LSCore.Exceptions.DependencyInjection` package provides middleware that catches these exceptions and translates them to HTTP responses automatically; any other exception becomes a 500. This is used across the modules -- Auth, Repository, ApiClient, SortAndPage and Validation all throw LSCore exception types.
 
 ### Dependency Injection Scanner
 
-`LSCore.DependencyInjection` provides assembly scanning at startup (`builder.AddLSCoreDependencyInjection("MyProject")` on `IHostApplicationBuilder`, scanning the calling assembly plus every assembly whose name starts with the given root) with three convention sets:
+`LSCore.DependencyInjection` provides assembly scanning at startup (`builder.AddLSCoreDependencyInjection("MyProject")` on `IHostApplicationBuilder`, scanning the calling assembly plus every `*.dll` in the application base directory whose assembly name starts with the given root) with three convention sets, each of which can be switched off through `LSCoreDependencyInjectionOptions`. Only non-abstract, non-generic classes are considered:
 
-1. **Default conventions**: `MyService : IMyService` registered as transient.
+1. **Default conventions**: `MyService : IMyService` (an implemented interface named `I` + the class name) registered as transient.
 2. **Mapper conventions**: classes implementing `ILSCoreMapper<,>` registered as singleton.
-3. **Validator conventions**: classes extending `LSCoreValidatorBase<T>` registered as singleton, keyed by their `LSCoreValidatorBase<T>` base type.
+3. **Validator conventions**: classes extending `LSCoreValidatorBase<T>` registered as singleton, with their `LSCoreValidatorBase<T>` base type as the service type (an ordinary registration, not a keyed service).
 
 `app.UseLSCoreDependencyInjection()` then sets the static `Container.ServiceProvider`, which enables extension-method-based APIs (e.g., `entity.ToMapped<,>()`, `request.Validate()`) where constructor injection is not available.
 
 ### Logging
 
-`LSCore.Logging` provides a `AddLSCoreLogging()` extension that configures console and debug log providers.
+`LSCore.Logging` provides an `AddLSCoreLogging()` extension on `WebApplicationBuilder` that adds the console and debug log providers and returns the `ILoggingBuilder`.
 
 ### Common Utilities
 
@@ -223,11 +223,11 @@ app.UseLSCoreAuthUserPass<Guid>();
 All packages share a synchronized version number (currently **10.0.0**; the next release is developed on `advance/10.0.1`) and target **.NET 10.0** (`net10.0`). Each publishable package includes:
 
 - `RepositoryUrl` pointing to `https://github.com/LimitlessSoft/LSCore`
-- A `LICENSE` file
-- A `README.md` file
+- A `LICENSE` file (`PackageLicenseFile`)
+- A `README.md` file (`PackageReadmeFile`)
 - NuGet packaging metadata, including a `<Description>` (which is what marks a project as publishable)
 
-The CI/CD pipeline publishes all packages in parallel to nuget.org on every push to `main`. See `.github/workflows/pack-and-publish-nuget.yml` and [Build and Release](Build-and-Release.md).
+The CI/CD pipeline publishes all packages in parallel (one job per package) to nuget.org on every push to `main`, or on a manual `workflow_dispatch`. See `.github/workflows/pack-and-publish-nuget.yml` and [Build and Release](Build-and-Release.md).
 
 The public surface of every package is snapshotted in
 `tests/LSCore.Architecture.Tests/ApprovedApi/<Package>.verified.txt`. An intentional API change
@@ -288,4 +288,4 @@ Where constructor injection is impractical (e.g., calling `entity.ToMapped<,>()`
 
 ### 8. Synchronized Versioning
 
-All packages share the same version number. The `tools/version-upgrade` Node.js utility updates all `.csproj` files simultaneously and commits the change; an architecture test fails if any publishable project drifts from the shared version.
+All packages share the same version number. The `tools/version-upgrade` Node.js utility rewrites `<Version>` in every `.csproj` under the `src/LSCore.*` directories (sample apps are skipped; `LSCore.Build` is included) and commits the change through `version-upgrade.sh`; an architecture test fails if any publishable project drifts from the shared version.

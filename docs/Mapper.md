@@ -41,6 +41,8 @@ When calling `source.ToMapped<TSource, TDestination>()`, the following steps occ
 
 3. **Mapping invocation.** The resolved mapper's `ToMapped(source)` method is called, and the result is returned.
 
+There is no guarding around the call: a `null` source is passed straight to the mapper, a `null` result is returned as-is (despite the non-nullable signature), and an exception thrown by the mapper propagates unwrapped. `TDestination` cannot be inferred, so both type arguments are always written at the call site; the lookup uses those explicit type arguments, never the runtime type of `source` (pinned by `ToMappedTests` and `VarianceTests`).
+
 ### Relevant source (Extensions.cs)
 
 ```csharp
@@ -78,7 +80,7 @@ public static List<TDestination> ToMappedList<TSource, TDestination>(
     sender.Select(entity => entity.ToMapped<TSource, TDestination>()).ToList();
 ```
 
-Each call within the `Select` goes through the same resolution path, meaning the mapper singleton is resolved from the container once per element. Because mappers are registered as singletons, the `GetService` call returns the same cached instance each time -- the per-element cost is the service lookup overhead, not object allocation.
+The source is enumerated exactly once, and an empty source never touches the container. Each call within the `Select` goes through the same resolution path, meaning the mapper singleton is resolved from the container once per element. Because mappers are registered as singletons, the `GetService` call returns the same cached instance each time -- the per-element cost is the service lookup overhead, not object allocation.
 
 ## How Registration Works
 
@@ -138,7 +140,7 @@ The tradeoff is more boilerplate for simple property-to-property copies, but the
 
 Mappers are registered as singletons because they are expected to be stateless transformation functions. A mapper takes a source object and returns a new destination object with no side effects. Singleton lifetime avoids per-request allocation and is consistent with this expectation.
 
-If a mapper needs request-scoped dependencies, the current design does not support that directly. The mapper would need to accept those dependencies through the `ToMapped` method parameter or be restructured.
+Mappers are created by the container, so they can take constructor dependencies -- but as singletons resolved from the root provider. A transient dependency (every default-convention `I{ClassName}` service is transient) is captured for the life of the process, and a scoped one cannot be resolved correctly at all. `ToMapped` takes only the source object, so request-scoped data has to travel on the source or the mapping has to be done outside `ILSCoreMapper`.
 
 ### Why a static service provider?
 

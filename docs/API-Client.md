@@ -48,7 +48,8 @@ public LSCoreApiClient(ILSCoreApiClientRestConfiguration configuration)
 
 Key points:
 
-- `BaseAddress` is set once from `configuration.BaseUrl`. All relative URIs used in subsequent requests resolve against this base.
+- `BaseAddress` is set once from `configuration.BaseUrl`, and the configuration is not read again after construction. All relative URIs used in subsequent requests resolve against this base. `new Uri(...)` requires an absolute URL: a `null` `BaseUrl` throws `ArgumentNullException`, an empty or relative one `UriFormatException`.
+- Standard `Uri` resolution applies, so `BaseUrl` needs a trailing slash if it carries a path: with `https://api.test/v1`, a request to `items` goes to `https://api.test/items` (the `/v1` is dropped); with `https://api.test/v1/` it goes to `https://api.test/v1/items`. Pinned by `LSCoreApiClientConstructionTests`.
 - The API key header (`X-LS-Key`) is added to `DefaultRequestHeaders`, so it is sent with every request automatically. The header name comes from `LSCoreAuthKeyHeaders.KeyCustomHeader`, a constant defined in `LSCore.Auth.Key.Contracts`.
 - The API key is only added when `LSCoreApiKey` is not null, empty, or whitespace (`string.IsNullOrWhiteSpace` check).
 
@@ -102,6 +103,8 @@ Design decisions:
    - `LSCoreUnauthenticatedException` -- 401
    - `LSCoreForbiddenException` -- 403
    - `LSCoreNotFoundException` -- 404
+
+   The 401, 403 and 404 exceptions are thrown with the parameterless constructor, so their `Message` is the .NET default `Exception of type 'LSCore.Exceptions.LSCoreNotFoundException' was thrown.` (and likewise for the others). When the calling API uses the LSCore exceptions middleware, that string becomes the response body its own caller sees.
    - `LSCoreInternalException` -- every other non-2xx code (3xx, 409, 5xx, ...). The message carries the numeric status code. When the calling API uses the LSCore exceptions middleware, this surfaces to its own caller as a logged 500 with no body, rather than being misreported as a client error.
 
 4. **The response body is not read.** Error details from the downstream service are not included in the exception message. The exceptions use fixed messages (apart from the status code in the `LSCoreInternalException` message). If response body details are needed, concrete clients should read the body before calling `HandleStatusCode`.
@@ -128,11 +131,11 @@ private static string ConvertToQueryParameters(object obj) =>
 
 Behavior:
 
-- **Reflection-based.** Uses `GetType().GetProperties()` to iterate over all public properties. This means it works with anonymous types, DTOs, and records.
+- **Reflection-based.** Uses `GetType().GetProperties()` with no binding flags, i.e. every public instance **and static** property, inherited ones included. This means it works with anonymous types, DTOs, and records. Each getter is invoked once; a getter that throws surfaces wrapped in `TargetInvocationException`, an indexer property throws `TargetParameterCountException`, and a write-only property throws `ArgumentException`.
 - **Null filtering.** Properties whose value is null produce no pair. Null elements inside a collection are skipped as well.
 - **Collection expansion.** If a property value implements `IEnumerable` (but is not a `string`), each element becomes a separate query parameter with the same key. For example, a property `Tags = new[] { "a", "b" }` produces `Tags=a&Tags=b`. This follows the common convention for passing arrays in query strings.
-- **Culture-invariant formatting.** Values are formatted by `Format(PropertyInfo, object)` so the wire format never depends on the host's locale: strings as-is, `bool` as `true`/`false`, `DateTime`/`DateTimeOffset`/`DateOnly`/`TimeOnly` in round-trip `"O"` format, `Uri` via `ToString()`, and any other `IFormattable` (numbers, GUIDs, enums) via `ToString(null, CultureInfo.InvariantCulture)`.
-- **Complex values are rejected.** A value that is none of the above (a nested object, for example) throws `ArgumentException` naming the offending property, instead of silently emitting its type name.
+- **Culture-invariant formatting.** Values are formatted by `Format(PropertyInfo, object)` so the wire format never depends on the host's locale: strings as-is, `bool` as `true`/`false`, `char` as the single character, `DateTime`/`DateTimeOffset`/`DateOnly`/`TimeOnly` in round-trip `"O"` format, `Uri` via `ToString()`, and any other `IFormattable` (numbers, GUIDs, enums) via `ToString(null, CultureInfo.InvariantCulture)`.
+- **Complex values are rejected.** A value that is none of the above (a nested object, or an element of a collection of such objects) throws `ArgumentException` naming the offending property, instead of silently emitting its type name.
 - **URL encoding.** Both the property name and every value are passed through `HttpUtility.UrlEncode`.
 - **Separator handling.** `AppendQueryParameters` returns `requestUri` unchanged if there are no pairs. Otherwise it appends `?`, or `&` when the URI already contains a `?`, or nothing when it already ends in `?` or `&` -- so a URI that already carries a query string is extended rather than made malformed.
 
@@ -144,7 +147,7 @@ public static Task<HttpResponseMessage> GetAsJsonAsync(
     client.GetAsync(AppendQueryParameters(requestUri, obj));
 ```
 
-Despite its name, `GetAsJsonAsync` does not send or receive JSON in the request body. It appends query parameters derived from `obj` to `requestUri` and performs a standard GET request. The name reflects its typical use case: fetching JSON data with query filters. The method name is kept for API consistency with patterns like `PostAsJsonAsync`.
+Despite its name, `GetAsJsonAsync` neither sends nor deserializes JSON. It appends query parameters derived from `obj` to `requestUri`, performs a plain GET, and returns the `HttpResponseMessage` unchanged -- it does not call `HandleStatusCode` or read the body; the concrete client does both.
 
 ---
 
