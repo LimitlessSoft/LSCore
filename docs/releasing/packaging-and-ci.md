@@ -1,0 +1,102 @@
+# Packaging and CI
+
+How the 28 projects become 28 NuGet packages: the `LSCore.Build` aggregate, the pack metadata each
+csproj carries, the one-job-per-package publish workflow, and every CI workflow in
+`.github/workflows/`. The package list itself is in
+[Project Structure](../architecture/project-structure.md).
+
+## LSCore.Build
+
+`src/LSCore.Build/LSCore.Build.csproj` is a non-publishable aggregate: no `.cs` files, no
+`<Description>` (so the preflight does not treat it as a package), only project references. It
+sets `<Configuration>Release</Configuration>` and carries the shared `<Version>`, which the bumper
+rewrites with the rest and an architecture test checks. Building it compiles nearly every package
+in one step, catching cross-project errors early. It packs nothing.
+
+It references 24 of the 28 packages directly. `LSCore.Auth.Contracts` and
+`LSCore.Auth.Key.Contracts` are reached transitively. `LSCore.Common.Contracts` and
+`LSCore.Common.Extensions` are **not built by it at all** -- a known gap, recorded in
+`knownProjectsMissingFromLSCoreBuild` in
+`tests/LSCore.Architecture.Tests/PackagingMetadataTests.cs`. Adding them to `LSCore.Build` makes
+that test fail on purpose; delete the entries from the list when you do. CI's **Build and test**
+builds the whole `LSCore.sln`, so nothing goes unbuilt in practice.
+
+Any other publishable project missing from `LSCore.Build` (neither referenced nor reached
+transitively) fails the same test.
+
+The `README.md` next to the project still describes packing the build output with `tar`. Nothing in
+CI or the release scripts does that; treat it as a leftover.
+
+## Pack metadata
+
+Every publishable csproj carries the same metadata. `<Description>` is what marks a project as
+publishable -- the release preflight and the architecture tests both key on it, so a non-package
+project (tests, samples, `LSCore.Build`) must never have one.
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RepositoryUrl>https://github.com/LimitlessSoft/LSCore</RepositoryUrl>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Version>10.0.0</Version>
+    <Description>Package containing contracts used by LSCore.Cache.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="..\..\LICENSE">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\README.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </Content>
+  </ItemGroup>
+</Project>
+```
+
+The `LICENSE` and `README.md` paths are relative to the csproj and resolve to `src/LICENSE` and
+`src/README.md` -- `..\..\` for nested projects, `..\` for top-level ones such as
+`LSCore.Logging` -- not to the repository-root `README.md`. `src/README.md` is therefore the readme
+of every package on nuget.org. `PackagingMetadataTests.cs` checks every publishable project carries
+this metadata. The `<Version>` is the shared one (see [Versioning](versioning.md)), and the csproj
+is 2-space indented because the bumper writes it that way.
+
+## One job per package
+
+`.github/workflows/pack-and-publish-nuget.yml` has one independent job per package, 28 in all.
+Each installs the SDK, then runs:
+
+```bash
+dotnet pack <project>.csproj -c Release
+dotnet nuget push <project dir>/bin/Release/*.nupkg --api-key <NUGET_KEY secret> --source https://api.nuget.org/v3/index.json --skip-duplicate
+```
+
+Publishable projects and jobs must stay **1:1** -- a project with pack metadata but no job would
+silently never ship, and a job for a project without metadata is equally wrong. The release
+preflight checks both directions, and the architecture tests check the same.
+
+To reproduce a package locally, pack it the same way:
+
+```bash
+dotnet pack src/LSCore.DependencyInjection/LSCore.DependencyInjection.csproj -c Release
+```
+
+## CI workflows
+
+All workflows run on the self-hosted `limitless-runners` and install the `10.0.x` SDK (an
+architecture test checks every workflow's `dotnet-version`).
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| `build-and-test.yml` | PRs and pushes to `main` and `advance/**` | **Build and test**, **Format** (the required checks on `advance/*`) and the advisory **Vulnerable packages** scan. Details: [Testing](../contributing/testing.md#ci-gates). |
+| `mutation-testing.yml` | Nightly (03:00 UTC) and `workflow_dispatch` | Mutation score with a 95% floor, plus an advisory Stryker.NET job. Not a PR gate. Details: [Testing](../contributing/testing.md#mutation-testing). |
+| `pack-and-publish-nuget.yml` | Push to `main`, or `workflow_dispatch` | The 28 pack-and-push jobs above. This is what publishes a release -- see [Release Process](release-process.md). |
