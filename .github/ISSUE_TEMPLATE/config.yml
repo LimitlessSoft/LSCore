@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Request a feature
+    url: https://github.com/LimitlessSoft/LSCore/discussions/categories/request-feature
+    about: Propose features and API changes here first. Work starts once a proposal is accepted.
+  - name: Ask a question
+    url: https://github.com/LimitlessSoft/LSCore/discussions/categories/general
+    about: Usage questions and general discussion.
+  - name: Usage documentation
+    url: https://core.wiki.limitlesssoft.com
+    about: How to use each LSCore package.

@@ -2,6 +2,120 @@
 
 This guide covers everything needed to set up a development environment, understand the branching and release workflow, follow code style standards, and contribute new features or modules.
 
+[Contribution Protocol](#contribution-protocol) is the short version: the steps every change goes
+through, from idea to release. The rest of this page is reference for the individual steps.
+
+---
+
+## Contribution Protocol
+
+### 1. Agree on the change before writing it
+
+| You have | Do this |
+|---|---|
+| A bug | Open an [issue](https://github.com/LimitlessSoft/LSCore/issues/new/choose) with the LSCore version, what happened, what you expected, and the smallest code that reproduces it. |
+| A security vulnerability | Don't open a public issue. Report it privately from the repository's **Security** tab (**Report a vulnerability**). |
+| A feature or API change | Propose it in [Request Feature](https://github.com/LimitlessSoft/LSCore/discussions/categories/request-feature) and wait for it to be marked `accepted`. A feature PR without an accepted proposal may be closed, however good the code is. |
+| A question | Ask in [Discussions](https://github.com/LimitlessSoft/LSCore/discussions) or on [Discord](https://discord.gg/PTWERkBV). |
+
+Small fixes need no proposal: typos, documentation, and bug fixes that change no public API.
+
+### 2. Pick it up
+
+Issues labelled `up for grabs` are open to anyone. Comment on the issue to claim it before you start,
+so two people don't build the same thing, and check the current cycle's `vX.Y.Z - preview` thread in
+[Discussions](https://github.com/LimitlessSoft/LSCore/discussions) to see what is already in
+progress. If you stop working on something, say so on the issue so someone else can pick it up.
+
+| Label | Meaning |
+|---|---|
+| `up for grabs` | Open to any contributor; claim it with a comment |
+| `accepted` | Agreed; it is going to be implemented |
+| `on hold` | Agreed in principle, but not being worked on now |
+| `implemented` | Merged into an `advance/*` branch, shipping in the next release |
+| `wontfix` | Decided against; a PR for it will be closed |
+| `vX.Y.Z` | Planned for, or shipped in, that release |
+
+### 3. Branch from the current advance branch
+
+Work happens on `advance/X.Y.Z`, the branch for the next release, **never** on `main`: `main` only
+receives release merges, and every push to it publishes all 28 NuGet packages. There is one
+`advance/*` branch at a time; find it with
+`git ls-remote --heads https://github.com/LimitlessSoft/LSCore.git 'advance/*'`.
+
+Name the branch for what it does. The prefix decides where the change is listed in the release notes:
+
+| Prefix | For | Release notes |
+|---|---|---|
+| `feature/<topic>` | New behaviour, improvements, docs | Features |
+| `bugfix/<topic>` | Fixing something that is wrong | Fixes |
+| `feature/test-*`, `feature/ci-*` | Tests, CI, tooling | Internal |
+
+From a fork (set up as in [Getting Started](#getting-started)):
+
+```bash
+git fetch upstream
+git switch -c feature/my-change upstream/advance/X.Y.Z
+```
+
+Maintainers working in the main repository use the worktree script instead; see
+[Working in a Worktree](#working-in-a-worktree).
+
+### 4. Make the change
+
+- One concern per PR. A bug fix and the refactor you made along the way are two PRs.
+- Put code in the right layer (Contracts, Domain or DependencyInjection); see
+  [How to Add a Feature to an Existing Module](#how-to-add-a-feature-to-an-existing-module) and
+  [How to Add a New Module](#how-to-add-a-new-module).
+- Add tests. CI enforces 95% line and 90% branch coverage over the shipped assemblies; see
+  [Testing Approach](#testing-approach).
+- If the public API changed on purpose, copy the failing test's
+  `tests/LSCore.Architecture.Tests/ApprovedApi/<Package>.received.txt` over the matching
+  `.verified.txt` in the same PR. If you didn't mean to change the API, fix the code instead: the
+  change would break every consumer of that package.
+- Update `docs/` in the same PR if the change makes a page wrong, and the public docs if it changes
+  how consumers use the library; see [Updating the Documentation](#updating-the-documentation).
+- Commit subjects are 50 characters or less, imperative, with no trailing period ("Add X", not
+  "Added X.").
+
+### 5. Check it locally
+
+```bash
+csharpier format .
+dotnet build LSCore.sln
+dotnet test LSCore.sln
+```
+
+These are the same checks CI runs. **Build and test** and **Format** must both pass before a PR can
+merge.
+
+### 6. Open the pull request
+
+- **Base: `advance/X.Y.Z`.** GitHub defaults the base to `main`; change it.
+- **Title:** what the change does, in the imperative ("Add retry policy to REST client"). The title
+  becomes the change's line in the release notes, as written.
+- **Body:** one or two sentences on what changed and why. Spell out breaking changes and what
+  consumers must do about them. No `## Summary` scaffolding, checklists or test plans.
+- **Issues:** don't write `Fixes #123` or `#123` in the body. Name the issue in a comment on the PR,
+  and a maintainer links it through the **Development** panel, which closes it on merge.
+
+### 7. Review and merge
+
+CI starts on your PR once a maintainer approves the run. This is always needed for a first-time
+contributor's fork, because CI runs on the project's own machines. A maintainer reviews the PR.
+Answer comments by pushing new commits to the same branch; don't force-push over a review in
+progress. Once the checks are green and the review is done, a maintainer merges it. You don't need
+to rebase onto later changes to the advance branch unless there is a conflict.
+
+If the advance branch is released while your PR is open, retarget it to the new `advance/*` branch
+(**Edit** next to the PR title) and merge that branch into yours.
+
+### 8. Release
+
+Merged changes ship in the next release of all 28 packages, which a maintainer cuts from the advance
+branch (see [Build and Release](Build-and-Release.md)). The release notes list your PR under its
+title, and the discussion with the release's `vX.Y.Z` label collects what went into it.
+
 ---
 
 ## Development Environment Setup
@@ -18,11 +132,14 @@ This guide covers everything needed to set up a development environment, underst
 
 1. Fork the repository at `https://github.com/LimitlessSoft/LSCore`.
 
-2. Clone your fork:
+2. Clone your fork and add the main repository as `upstream`, which is where you branch from:
    ```bash
    git clone https://github.com/<your-username>/LSCore.git
    cd LSCore
+   git remote add upstream https://github.com/LimitlessSoft/LSCore.git
+   git fetch upstream
    ```
+   Your fork's own copy of `advance/*` goes stale. Always branch from `upstream/advance/X.Y.Z`.
 
 3. Restore dependencies, build and run the tests:
    ```bash
@@ -78,23 +195,8 @@ LSCore uses a structured branching model based on advance branches:
 
 ### Contributing Workflow
 
-1. Check the current cycle's `vX.Y.Z - preview` thread and the `vX.Y.Z` label in [Discussions](https://github.com/LimitlessSoft/LSCore/discussions) to see what is being worked on.
-
-2. If you want to implement a new feature, propose it in [Request Feature](https://github.com/LimitlessSoft/LSCore/discussions/categories/request-feature) first to confirm it will be accepted.
-
-3. If you find a bug, report it at [Issues](https://github.com/LimitlessSoft/LSCore/issues).
-
-4. Branch from the current `advance/X.X.X` branch -- in the main repository, via the worktree
-   script (see [Working in a Worktree](#working-in-a-worktree)); in a fork:
-   ```bash
-   git checkout advance/10.0.1
-   git checkout -b feature/my-new-feature
-   ```
-
-5. Make your changes, commit, and push. Commit subjects are short (50 characters or less),
-   imperative and without a trailing period; see `.claude/skills/commit/SKILL.md`.
-
-6. Open a Pull Request targeting `advance/X.X.X` (not `main`).
+The step-by-step flow -- proposing a change, claiming an issue, branching, and opening the pull
+request -- is the [Contribution Protocol](#contribution-protocol) at the top of this page.
 
 ---
 
@@ -369,7 +471,8 @@ NSubstitute. In CI:
 
 ## PR Process
 
-1. Ensure your branch is up to date with the target `advance/X.X.X` branch.
+1. Make sure your branch was cut from the current `advance/X.X.X` branch and merges into it without
+   conflicts. You don't need to rebase onto every later change.
 
 2. Run CSharpier to format code:
    ```bash
@@ -392,8 +495,9 @@ NSubstitute. In CI:
    four, only for genuinely separable changes). No `## Summary` scaffolding or test plans. Spell
    out breaking changes, naming the version that carries them.
 
-6. Don't put issue references (`Fixes #172`, `#172`) in the body. Link resolved issues through the
-   PR's Development panel instead:
+6. Don't put issue references (`Fixes #172`, `#172`) in the body. Resolved issues are linked through
+   the PR's Development panel instead. From a fork, name the issue in a PR comment and a maintainer
+   links it; maintainers can link it directly:
    ```bash
    sh .claude/skills/open-pr/scripts/link-issues.sh <pr-number> <issue-number>...
    ```

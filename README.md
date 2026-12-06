@@ -13,10 +13,10 @@ Join discord for discussions: https://discord.gg/PTWERkBV
 ![GitHub Release](https://img.shields.io/github/v/release/LimitlessSoft/LSCore)
 
 # Contribution
-To contribute, fork this project, branch from `advance/X.X.X (indicating next version/patch)`, make change and make PR into that branch branch.
-If you want to implement feature, discuss it inside [Request Feature](https://github.com/LimitlessSoft/LSCore/discussions/categories/request-feature) to make sure it is accepted before you start implementing
-If you have bug, report it at [Issues](https://github.com/LimitlessSoft/LSCore/issues)
-Also check out `Releases/Next Release` inside [Discussions](https://github.com/LimitlessSoft/LSCore/discussions) to see wether given feature/bugfix is already being worked on
+Contributions are welcome. The [contribution protocol](docs/Contributing.md#contribution-protocol) describes the full process. In short:
+- **Bugs:** open an [issue](https://github.com/LimitlessSoft/LSCore/issues/new/choose).
+- **Features and API changes:** propose them in [Request Feature](https://github.com/LimitlessSoft/LSCore/discussions/categories/request-feature) first, and start once the proposal is accepted. Issues labelled `up for grabs` are open to anyone; comment on one to claim it.
+- **Code:** fork the repository, branch from the current `advance/X.Y.Z` branch, and open the PR back into that branch. Never target `main`: a merge to `main` publishes every package.
 
 # (Maintainer Note) Upgrading nuget version
 All projects have synchronized versions. When development is done, to upgrade versions go to `/tools/version-upgrade` and run `node version-upgrade.js`
