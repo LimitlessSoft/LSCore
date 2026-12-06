@@ -73,7 +73,7 @@ is 2-space indented because the bumper writes it that way.
 ## One job per package
 
 `.github/workflows/pack-and-publish-nuget.yml` has one independent job per package, 28 in all.
-Each installs the SDK, then runs:
+Each runs on `limitless-publish` in the `nuget` environment, installs the SDK, then runs:
 
 ```bash
 dotnet pack <project>.csproj -c Release
@@ -92,8 +92,19 @@ dotnet pack src/LSCore.DependencyInjection/LSCore.DependencyInjection.csproj -c 
 
 ## CI workflows
 
-All workflows run on the self-hosted `limitless-runners` and install the `10.0.x` SDK (an
-architecture test checks every workflow's `dotnet-version`).
+All workflows run on self-hosted ARC runners (k3s, managed in the private
+`LimitlessSoft/ci-runners` repo) and install the `10.0.x` SDK (an architecture test checks every
+workflow's `dotnet-version`). LSCore is public, so it never uses the org's `limitless-runners`
+pool, which is for private repos and runs a privileged Docker sidecar. It uses two hardened pools
+instead: no Docker, no sudo, no access to the cluster or the LAN, internet only.
+
+- `limitless-public`: build-and-test and mutation-testing. Fork pull requests run here, and only
+  after a maintainer approves them (the repo requires approval for all external contributors).
+- `limitless-publish`: pack-and-publish only. Its runner group accepts nothing but
+  `pack-and-publish-nuget.yml` on `main`, and the jobs use the `nuget` environment, which holds
+  `NUGET_KEY` and deploys only from `main`.
+
+Don't move a job to `limitless-runners`, and don't add a job that needs Docker: neither pool has it.
 
 | Workflow | Trigger | What it does |
 |---|---|---|
