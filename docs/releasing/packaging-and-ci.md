@@ -73,11 +73,13 @@ is 2-space indented because the bumper writes it that way.
 ## One job per package
 
 `.github/workflows/pack-and-publish-nuget.yml` has one independent job per package, 28 in all.
-Each runs on `limitless-publish` in the `nuget` environment, installs the SDK, then runs:
+Each runs on `limitless-publish` in the `nuget` environment, installs the SDK, packs, logs in to
+nuget.org with `NuGet/login@v1` (see [Trusted publishing](#trusted-publishing)), then pushes with
+the key that step returns:
 
 ```bash
 dotnet pack <project>.csproj -c Release
-dotnet nuget push <project dir>/bin/Release/*.nupkg --api-key <NUGET_KEY secret> --source https://api.nuget.org/v3/index.json --skip-duplicate
+dotnet nuget push <project dir>/bin/Release/*.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 ```
 
 Publishable projects and jobs must stay **1:1** -- a project with pack metadata but no job would
@@ -90,6 +92,16 @@ To reproduce a package locally, pack it the same way:
 dotnet pack src/LSCore.DependencyInjection/LSCore.DependencyInjection.csproj -c Release
 ```
 
+## Trusted publishing
+
+There is no stored NuGet API key. Each publish job swaps GitHub's OIDC token (the workflow grants
+`id-token: write`) for a nuget.org key that expires after an hour -- nuget.org Trusted Publishing.
+The policy on nuget.org belongs to the `LimitlessSoft` account and matches the repository
+`LimitlessSoft/LSCore`, the workflow file name `pack-and-publish-nuget.yml` and the environment
+`nuget`; the repo variable `NUGET_USER` is the nuget.org profile name `NuGet/login` logs in as.
+Renaming the workflow file or the environment breaks publishing until the policy is updated to
+match.
+
 ## CI workflows
 
 All workflows run on self-hosted ARC runners (k3s, managed in the private
@@ -101,8 +113,8 @@ instead: no Docker, no sudo, no access to the cluster or the LAN, internet only.
 - `limitless-public`: build-and-test and mutation-testing. Fork pull requests run here, and only
   after a maintainer approves them (the repo requires approval for all external contributors).
 - `limitless-publish`: pack-and-publish only. Its runner group accepts nothing but
-  `pack-and-publish-nuget.yml` on `main`, and the jobs use the `nuget` environment, which holds
-  `NUGET_KEY` and deploys only from `main`.
+  `pack-and-publish-nuget.yml` on `main`, and the jobs use the `nuget` environment, which deploys
+  only from `main`.
 
 Don't move a job to `limitless-runners`, and don't add a job that needs Docker: neither pool has it.
 
