@@ -215,8 +215,8 @@ category, nested under the **Releases** section. Two things make that a dead end
 | It cannot be automated | GraphQL exposes eight discussion mutations and none for categories; REST has no `discussions/categories` endpoint; and the Releases section is UI-only — `DiscussionCategory` has no group field and no such type exists in the schema |
 
 Labels have neither problem: `createLabel` and `addLabelsToLabelable` exist, `Discussion` implements
-`Labelable`, and there is no cap. The older `v9.1.x` categories are left as they are — history stays
-where it was written.
+`Labelable`, and there is no cap. The old per-version categories have been deleted; their discussions
+were moved into `Releases` and keep their version labels.
 
 Discussions are posted into the first category that exists out of `LSCORE_RELEASE_CATEGORY`,
 `Releases`, then `General`, so making a `Releases` category later moves new releases into it with
