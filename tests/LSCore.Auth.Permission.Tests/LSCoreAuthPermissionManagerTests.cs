@@ -265,13 +265,14 @@ public class LSCoreAuthPermissionManagerTests
 	}
 
 	/// <summary>
-	/// Documents a wart: a permission entity whose collection is null takes the manager down with a
-	/// <see cref="NullReferenceException"/> instead of denying. The entity contract does not allow
-	/// null, but nothing enforces it, so a repository returning one turns every guarded request into
-	/// a 500.
+	/// A permission entity whose collection is null holds no permissions: the request is denied
+	/// (403) rather than taking the manager down with a <see cref="NullReferenceException"/> (500).
+	/// The entity contract does not allow null, but nothing enforces it.
 	/// </summary>
-	[Fact]
-	public void HasPermission_throws_when_the_entity_permission_collection_is_null()
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void HasPermission_denies_when_the_entity_permission_collection_is_null(bool requireAll)
 	{
 		var repository = new FakePermissionRepository<long, TestPermission>().With(
 			UserId,
@@ -279,9 +280,7 @@ public class LSCoreAuthPermissionManagerTests
 		);
 		var manager = new LSCoreAuthPermissionManager<long, TestPermission>(repository);
 
-		Should.Throw<NullReferenceException>(() =>
-			manager.HasPermission(UserId, true, TestPermission.Read)
-		);
+		manager.HasPermission(UserId, requireAll, TestPermission.Read).ShouldBeFalse();
 	}
 
 	/// <summary>

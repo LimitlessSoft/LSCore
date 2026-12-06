@@ -11,8 +11,13 @@ string, how non-2xx responses become LSCore exceptions, and how clients are regi
 ## Construction
 
 `LSCoreApiClient` is abstract. It creates its client in a field initializer
-(`protected readonly HttpClient _httpClient = new();`) and the constructor configures it once;
-the configuration is not read again:
+(`protected readonly HttpClient _httpClient = new(SharedHandler, disposeHandler: false);`) and the
+constructor configures it once; the configuration is not read again. Each instance has its own
+`HttpClient`, because the base address and default headers live there, but all instances share one
+private static `SocketsHttpHandler` — one connection pool for the process
+(`PooledConnectionLifetime` of 2 minutes so DNS changes are picked up, `UseCookies = false` so no
+client sees another's cookies). Clients are transient and never disposed; with the shared handler
+that leaks nothing:
 
 - `BaseAddress = new Uri(configuration.BaseUrl)`. An absolute URL is required: `null` throws
   `ArgumentNullException`, an empty or relative one `UriFormatException`.
@@ -98,13 +103,13 @@ service-to-service calls from ASP.NET Core applications.
 
 ## Design decisions and extending
 
-- **`new HttpClient()` instead of `IHttpClientFactory`** is a simplicity trade-off. Combined with
-  transient registration, every resolution creates a fresh `HttpClient`: no stale DNS, but
-  potential socket exhaustion under heavy load. Moving to the factory would mean dropping the
-  field initializer, taking `HttpClient` (or `IHttpClientFactory`) in the constructor,
-  registering with `AddHttpClient<TClient>()`, and configuring `BaseAddress` and the key header
-  through the factory pipeline. `_httpClient` is part of the approved public surface, so this is a
-  breaking change.
+- **A shared handler instead of `IHttpClientFactory`.** It fixes connection reuse without changing
+  the public surface. Moving to the factory would mean dropping the field initializer, taking
+  `HttpClient` (or `IHttpClientFactory`) in the constructor, registering with
+  `AddHttpClient<TClient>()`, and configuring `BaseAddress` and the key header through the factory
+  pipeline. `_httpClient` is part of the approved public surface, so that is a breaking change.
+- **No cookies.** Responses' `Set-Cookie` headers are ignored, including within one client
+  instance's lifetime. A per-process cookie container would leak one caller's cookies to another.
 - New HTTP patterns (PATCH, multipart) go in `HttpClientExtensions` or as protected methods on
   `LSCoreApiClient` if broadly useful; otherwise in the concrete client.
 
@@ -121,5 +126,4 @@ service-to-service calls from ASP.NET Core applications.
 - **Reflection failures in query building.** A getter that throws surfaces wrapped in
   `TargetInvocationException`, an indexer property throws `TargetParameterCountException`, a
   write-only property throws `ArgumentException`; static properties are included.
-- **Socket exhaustion** under heavy load; see above.
 - **Misleading name.** `GetAsJsonAsync` involves no JSON.

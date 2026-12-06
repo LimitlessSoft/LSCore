@@ -136,13 +136,6 @@ Global-state behaviour is pinned by `tests/LSCore.DependencyInjection.Tests/Glob
   `BadImageFormatException` at startup even if the predicate would have rejected it.
   `GetTypes()` is unguarded too: an assembly with an unresolvable dependency throws
   `ReflectionTypeLoadException`.
-- **Stale XML docs** in `LSCoreDependencyInjectionScanningOptions.cs`:
-  `SetShouldScanAssemblyPredicate` says the rule is applied *after* the default one (it replaces
-  the default prefix predicate entirely); `DisableLSCoreDtoMappers` describes
-  `ILSCoreDtoMapper` and a `source.ToDto<,>()` method (the names are `ILSCoreMapper` and
-  `ToMapped`); `DisableLSCoreValidators` points at "LSCore.Domain" and
-  "LSCoreHandleExceptionMiddleware" (the names are `LSCore.Validation.Domain` and
-  `LSCoreExceptionsHandleMiddleware`).
 - **Default convention matches short names only.** Namespaces are ignored (an interface from an
   unrelated namespace binds), nested classes match by short name, and two same-named classes in
   different namespaces both register against the same interface: the last registration wins for

@@ -1,5 +1,6 @@
 using LSCore.Exceptions;
 using LSCore.Repository.Contracts;
+using Microsoft.EntityFrameworkCore;
 
 namespace LSCore.Repository;
 
@@ -125,9 +126,18 @@ public class LSCoreRepositoryBase<TEntity>(
 
 		var now = UtcNow;
 		var currentUserId = CurrentUserId;
+		var set = dbContext.Set<TEntity>();
 
 		foreach (var entity in lsCoreEntities)
 		{
+			// An entity loaded by another context (or built by hand) is not tracked here, so
+			// changing it would save nothing. Track it as unchanged first so the changes below
+			// are detected as modifications of the existing row. Setting the state rather than
+			// calling Attach keeps related entities out of it.
+			var entry = set.Entry(entity);
+			if (entry.State == EntityState.Detached)
+				entry.State = EntityState.Unchanged;
+
 			entity.UpdatedAt = now;
 			entity.IsActive = false;
 

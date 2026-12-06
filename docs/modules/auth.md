@@ -124,7 +124,8 @@ Default managers (`LSCoreAuthRoleManager`, `LSCoreAuthPermissionManager`, used b
 - `IsInRole(identifier, params TRole[] role)`: `false` for a null or empty role list or an
   unknown user; otherwise whether the user's single `Role` is in the list.
 - `HasPermission(identifier, requireAll, params TPermission[] permissions)`: `false` for a null
-  or empty list (without touching the repository) or an unknown user. Otherwise it iterates the
+  or empty list (without touching the repository), an unknown user, or a user whose
+  `Permissions` collection is `null`. Otherwise it iterates the
   required permissions against the user's `Permissions`: with `requireAll = false` it returns
   `true` on the first match, with `requireAll = true` it returns `false` on the first miss, and
   after the loop it returns `requireAll`.

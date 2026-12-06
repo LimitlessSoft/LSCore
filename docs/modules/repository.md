@@ -71,9 +71,14 @@ The subtle parts:
   it did not populate, including `CreatedAt`, `CreatedBy` and `IsActive`.
 - **`UpdateOrInsert`** treats `Id == 0` as new. Any other id, including a negative one, takes the
   update path. The insert path always adds a new row; it never revives a soft-deleted one.
-- **`SoftDelete` (entities) relies on the change tracker.** Unlike `Update` it never calls
-  `Update`/`Attach`; it mutates the objects and calls `SaveChanges()`. The id overloads are safe
-  because `GetForDelete` loads tracked entities.
+- **`SoftDelete` (entities) attaches untracked entities.** An entity whose entry is `Detached`
+  (loaded by another context, with `AsNoTracking()`, or built by hand) is set to `Unchanged`
+  (that entity only, not its navigations) before the audit fields and `IsActive` are changed, so
+  only those columns are written; unlike `Update` it does not mark every column modified. An
+  entity whose key is already tracked by a different instance throws EF's
+  `InvalidOperationException`, and one whose row does not exist (id 0 included) throws
+  `DbUpdateConcurrencyException` on save. The id overloads load tracked
+  entities through `GetForDelete`.
 - **`GetForDelete(ids)`** collapses duplicates (`Distinct()`), returns `[]` for an empty list,
   queries the `DbSet` **without** the `IsActive` filter, and throws `LSCoreNotFoundException` if
   the number of rows found differs from the number of distinct ids. Ignoring `IsActive` is what
@@ -166,9 +171,6 @@ does **not** discover or apply entity maps: each map is wired explicitly in `OnM
 - **`Update` of a missing row** throws EF's `DbUpdateConcurrencyException`, not
   `LSCoreNotFoundException`, including via `UpdateOrInsert` with a non-zero id.
 - **`Update` ignores `IsActive`**, so a soft-deleted entity can be updated and stays inactive.
-- **`SoftDelete` of an untracked entity persists nothing.** An entity loaded by another context
-  or built by hand is flipped in memory, and `SaveChanges()` writes nothing. (Follows from the
-  code; no test pins it.)
 - **Empty `Update`/`HardDelete` still save**, flushing anything else pending on the context.
 - **Global `IsActive` query filters change delete semantics.** Reads just get a harmless double
   filter, but `GetForDelete` then no longer sees soft-deleted rows: soft-deleting an already
