@@ -13,7 +13,7 @@ Join discord for discussions: https://discord.gg/PTWERkBV
 ![GitHub Release](https://img.shields.io/github/v/release/LimitlessSoft/LSCore)
 
 # Contribution
-Contributions are welcome. The [contribution protocol](docs/Contributing.md#contribution-protocol) describes the full process. In short:
+Contributions are welcome. The [contribution protocol](docs/contributing/contribution-protocol.md) describes the full process. In short:
 - **Bugs:** open an [issue](https://github.com/LimitlessSoft/LSCore/issues/new/choose).
 - **Features and API changes:** propose them in [Request Feature](https://github.com/LimitlessSoft/LSCore/discussions/categories/request-feature) first, and start once the proposal is accepted. Issues labelled `up for grabs` are open to anyone; comment on one to claim it.
 - **Code:** fork the repository, branch from the current `advance/X.Y.Z` branch, and open the PR back into that branch. Never target `main`: a merge to `main` publishes every package.

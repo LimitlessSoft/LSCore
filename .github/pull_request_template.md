@@ -1,5 +1,5 @@
 <!--
-Before you submit (the full protocol: docs/Contributing.md#contribution-protocol):
+Before you submit (the full protocol: docs/contributing/contribution-protocol.md):
 
 - Base branch is the current advance/X.Y.Z, never main. A merge to main publishes all 28 packages.
 - The title is what the change does, in the imperative. It becomes the release-notes line.
