@@ -34,19 +34,8 @@ under Fixes, and some other prefixes under Internal (see
 
 ## Contributing workflow
 
-1. Check what is in flight: the current cycle's `vX.Y.Z - preview` thread and the `vX.Y.Z` label
-   in [Discussions](https://github.com/LimitlessSoft/LSCore/discussions).
-2. Propose new features in
-   [Request Feature](https://github.com/LimitlessSoft/LSCore/discussions/categories/request-feature)
-   before implementing them; report bugs in
-   [Issues](https://github.com/LimitlessSoft/LSCore/issues).
-3. Branch from the current `advance/X.Y.Z` -- via the worktree script in the main repository (see
-   [Development Setup](development-setup.md#working-in-a-worktree)), or
-   `git checkout -b feature/<topic> advance/X.Y.Z` in a fork.
-4. Commit, push, and open a PR into that `advance/X.Y.Z`.
-
-Questions and release planning also go to Discussions; there is a Discord at
-<https://discord.gg/PTWERkBV>.
+The step-by-step flow -- proposing a change, claiming an issue, branching, and opening the pull
+request -- is the [Contribution Protocol](contribution-protocol.md).
 
 ## Commits
 
@@ -77,7 +66,8 @@ Summary of the [open-pr skill](../../.claude/skills/open-pr/SKILL.md):
    or test plans. Breaking changes are the exception worth spelling out -- name the version and
    what consumers must do.
 4. **No issue references in the body** (`Fixes #172`, `Closes #...`, bare `#172`). Attach the
-   issues through the PR's Development panel instead, which closes them on merge:
+   issues through the PR's Development panel instead, which closes them on merge. From a fork,
+   name the issue in a PR comment and a maintainer links it; maintainers can link it directly:
    ```bash
    sh .claude/skills/open-pr/scripts/link-issues.sh <pr-number> <issue-number>...
    ```

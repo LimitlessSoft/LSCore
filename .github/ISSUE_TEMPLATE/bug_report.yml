@@ -1,0 +1,37 @@
+name: Bug report
+description: Something in an LSCore package doesn't work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security vulnerabilities don't go here. Report them privately from the **Security** tab.
+  - type: input
+    id: version
+    attributes:
+      label: LSCore version
+      description: The version of the packages you use, and which package is affected.
+      placeholder: LSCore.Validation 10.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Include the exception and stack trace if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: The smallest code that shows the problem.
+      render: csharp
+    validations:
+      required: true

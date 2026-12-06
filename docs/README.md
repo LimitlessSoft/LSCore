@@ -34,6 +34,8 @@ reasons behind non-obvious design choices.
 
 ## Contributing
 
+- [Contribution protocol](contributing/contribution-protocol.md) — the steps every change goes
+  through, from proposal to release; start here
 - [Development setup](contributing/development-setup.md) — prerequisites, worktrees, sample apps
 - [Branching and pull requests](contributing/branching-and-prs.md) — branch model, protections,
   commits, PRs

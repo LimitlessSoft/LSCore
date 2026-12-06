@@ -17,7 +17,15 @@ isolated in git worktrees.
 
 ## Getting started
 
-1. Fork `https://github.com/LimitlessSoft/LSCore` and clone your fork.
+1. Fork `https://github.com/LimitlessSoft/LSCore`, clone your fork, and add the main repository as
+   `upstream`, which is where you branch from:
+   ```bash
+   git clone https://github.com/<your-username>/LSCore.git
+   cd LSCore
+   git remote add upstream https://github.com/LimitlessSoft/LSCore.git
+   git fetch upstream
+   ```
+   Your fork's own copy of `advance/*` goes stale. Always branch from `upstream/advance/X.Y.Z`.
 2. Restore, build and test the whole solution:
    ```bash
    dotnet restore LSCore.sln
@@ -28,7 +36,7 @@ isolated in git worktrees.
 4. Open `LSCore.sln` in your IDE.
 
 In a fork, branch from the current `advance/X.Y.Z` branch, never from `main` -- see
-[Branching and PRs](branching-and-prs.md#branch-model).
+[Contribution Protocol](contribution-protocol.md#3-branch-from-the-current-advance-branch).
 
 ## Working in a worktree
 
